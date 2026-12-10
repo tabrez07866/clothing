@@ -55,7 +55,7 @@ def get_admin_user(info):
 class ProductType(DjangoObjectType):
     class Meta:
         model = Product
-        fields = ("id", "name", "price", "size", "stock","category")
+        fields = ("id", "name", "price", "size", "stock","image_url","category")
 
 
 class OrderType(DjangoObjectType):
@@ -174,12 +174,13 @@ class CreateProduct(graphene.Mutation):
         size = graphene.String(required=False)
         stock = graphene.Int(required=False)
         category_id=graphene.ID(required=False)
+        image_url=graphene.String(required=False)
 
     product = graphene.Field(ProductType)
 
-    def mutate(root, info, name, price, size="M", stock=10, category_id=None):
+    def mutate(root, info, name, price, size="M", stock=10, category_id=None,image_url=""):
         get_admin_user(info)  # admin only
-        product = Product.objects.create(name=name, price=price, size=size, stock=stock,category_id=category_id or None,)
+        product = Product.objects.create(name=name, price=price, size=size, stock=stock,category_id=category_id or None,image_url=image_url,)
         return CreateProduct(product=product)
 
 

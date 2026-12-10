@@ -10,6 +10,7 @@ type Product = {
     price: string;
     size: string;
     stock: number;
+    imageUrl: string;
     category?: { name: string } | null;
 };
 
@@ -25,7 +26,7 @@ function ProductDetail() {
                 setLoading(true);
                 setError("");
                 const data = await graphqlRequest<{ product: Product }>(
-                    `query ($id: ID!) { product(id: $id) { id name price size stock category { name } } }`,
+                    `query ($id: ID!) { product(id: $id) { id name price size stock imageUrl category { name } } }`,
                     { id }
                 );
                 setProduct(data.product);
@@ -45,6 +46,13 @@ function ProductDetail() {
     return (
         <main style={{ maxWidth: 600, margin: "40px auto", fontFamily: "sans-serif" }}>
             <Link href="/">← Back to Store</Link>
+            {product.imageUrl && (
+                <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="my-4 h-64 w-full rounded-xl object-cover"
+                />
+            )}
             <h1>{product.name}</h1>
             {product.category && <p>Category: {product.category.name}</p>}
             <p>Size: {product.size}</p>

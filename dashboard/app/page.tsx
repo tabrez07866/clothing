@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 const GRAPHQL_URL =
   process.env.NEXT_PUBLIC_GRAPHQL_URL || "http://localhost:8000/graphql/";
+const UPLOAD_URL = GRAPHQL_URL.replace(/\/graphql\/?$/, "/upload/");
 
 type Category = { id: string, name: string }
 type Product = { id: string; name: string; price: string; size: string; stock: number; category?: { name: string } | null; };
@@ -25,10 +26,18 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryName, setCategoryName] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [activeTab, setActiveTab] = useState<"store" | "media">("store");
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState("");
 
   useEffect(() => {
     const saved = localStorage.getItem("admin_token");
     if (saved) setToken(saved);
+    const savedImages = localStorage.getItem("uploaded_images");
+    if (savedImages) setUploadedImages(JSON.parse(savedImages));
   }, []);
 
   async function graphqlFetch(query: string, variables: Record<string, unknown> = {}, authToken = token) {
@@ -109,17 +118,56 @@ export default function DashboardPage() {
     loadData();
   }
 
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !token) return;
+    try {
+      setUploading(true);
+      setUploadError("");
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(UPLOAD_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.url) {
+        setImageUrl(data.url);
+        setUploadedImages((prev) => {
+          const updated = [data.url, ...prev];
+          localStorage.setItem("uploaded_images", JSON.stringify(updated));
+          return updated;
+        });
+      } else {
+        setUploadError(data.error || "Upload failed");
+      }
+    } catch {
+      setUploadError("Could not reach upload server");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  function copyImageUrl(url: string) {
+    navigator.clipboard.writeText(url);
+    setCopiedUrl(url);
+    setTimeout(() => setCopiedUrl(null), 2000);
+  }
+
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
     await graphqlFetch(
-      `mutation ($name: String!, $price: Float!, $size: String,$categoryId:ID) {
-        createProduct(name: $name, price: $price, size: $size,categoryId:$categoryId) { product { id } }
+      `mutation ($name: String!, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String) {
+        createProduct(name: $name, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl) { product { id } }
       }`,
-      { name, price: parseFloat(price), size, categoryId: categoryId || null }
+      { name, price: parseFloat(price), size, categoryId: categoryId || null, imageUrl }
     );
     setName("");
     setPrice("");
     setCategoryId("");
+    setImageUrl("");
     loadData();
   }
 
@@ -215,7 +263,31 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-zinc-100 text-zinc-900">
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <h1 className="text-xl font-bold">Admin Dashboard</h1>
+          <div className="flex items-center gap-6">
+            <h1 className="text-xl font-bold">Admin Dashboard</h1>
+            <nav className="flex gap-2">
+              <button
+                onClick={() => setActiveTab("store")}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  activeTab === "store"
+                    ? "bg-zinc-900 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                Store Management
+              </button>
+              <button
+                onClick={() => setActiveTab("media")}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  activeTab === "media"
+                    ? "bg-zinc-900 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100"
+                }`}
+              >
+                Media Library
+              </button>
+            </nav>
+          </div>
           <button
             onClick={logout}
             className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100"
@@ -225,6 +297,68 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {activeTab === "media" ? (
+        <main className="mx-auto max-w-5xl px-6 py-8">
+          <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+            <h2 className="mb-2 text-lg font-bold">Upload Image to Cloudinary</h2>
+            <p className="mb-4 text-sm text-zinc-500">
+              Upload a product photo to generate a permanent URL you can copy and paste anywhere.
+            </p>
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50 p-8 text-center transition hover:border-blue-500 hover:bg-blue-50/40">
+              <span className="text-sm font-semibold text-zinc-700">
+                {uploading ? "Uploading to Cloudinary..." : "Click to select an image file"}
+              </span>
+              <span className="mt-1 text-xs text-zinc-500">PNG, JPG, WEBP</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                disabled={uploading}
+                className="hidden"
+              />
+            </label>
+            {uploadError && <p className="mt-3 text-sm text-red-600">{uploadError}</p>}
+          </section>
+
+          <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+            <h2 className="mb-4 text-lg font-bold">Uploaded Images ({uploadedImages.length})</h2>
+            {uploadedImages.length === 0 ? (
+              <p className="text-sm text-zinc-500">No images uploaded yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                {uploadedImages.map((url) => (
+                  <div key={url} className="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                    <img src={url} alt="Uploaded" className="mb-3 h-40 w-full rounded-lg object-cover bg-white" />
+                    <input
+                      readOnly
+                      value={url}
+                      onClick={(e) => e.currentTarget.select()}
+                      className="mb-2 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-600"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => copyImageUrl(url)}
+                        className="flex-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+                      >
+                        {copiedUrl === url ? "Copied!" : "Copy URL"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setImageUrl(url);
+                          setActiveTab("store");
+                        }}
+                        className="flex-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                      >
+                        Use in Product
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
+      ) : (
       <main className="mx-auto max-w-5xl px-6 py-8">
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-4">
           <div className="rounded-xl border border-zinc-200 bg-white p-4">
@@ -283,6 +417,21 @@ export default function DashboardPage() {
               required
               className="w-28 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
             />
+            <input
+              placeholder="Image URL (optional)"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              className="flex-1 min-w-[200px] rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+            />
+            <label className="cursor-pointer rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+              {uploading ? "Uploading..." : "Upload Image"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
             <select
               value={size}
               onChange={(e) => setSize(e.target.value)}
@@ -436,6 +585,7 @@ export default function DashboardPage() {
           )}
         </section>
       </main>
+      )}
     </div>
   );
 }

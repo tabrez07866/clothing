@@ -9,6 +9,7 @@ type Product = {
   price: string;
   size: string;
   stock: number;
+  imageUrl: string;
   category?: { name: string } | null;
 };
 type CartItem = { product: Product; quantity: number };
@@ -32,7 +33,7 @@ export default function ShopPage() {
       setError("");
       const data = await graphqlRequest<{ products: Product[] }>(
         `query ($search: String, $size: String) {
-          products(search: $search, size: $size) { id name price size stock category { name } }
+          products(search: $search, size: $size) { id name price size stock imageUrl category { name } }
         }`,
         {
           search: searchValue || undefined,
@@ -173,6 +174,13 @@ export default function ShopPage() {
                 className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md"
               >
                 <div>
+                  {p.imageUrl && (
+                    <img
+                      src={p.imageUrl}
+                      alt={p.name}
+                      className="mb-3 h-44 w-full rounded-lg object-cover"
+                    />
+                  )}
                   <div className="mb-2 flex items-start justify-between gap-2">
                     <Link href={`/products/${p.id}`} className="text-lg font-semibold hover:underline">
                       {p.name}

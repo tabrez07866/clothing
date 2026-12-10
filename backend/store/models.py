@@ -15,6 +15,7 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=8, decimal_places=2)
     size = models.CharField(max_length=10, default="M")
     stock = models.PositiveIntegerField(default=10)
+    image_url=models.URLField(blank=True,default="")
     category = models.ForeignKey(
         Category,
         on_delete=models.SET_NULL,
