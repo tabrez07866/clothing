@@ -138,6 +138,16 @@ export default function DashboardPage() {
     loadData();
   }
 
+  async function cancelOrder(orderId: string) {
+    await graphqlFetch(
+      `mutation ($orderId: ID!) {
+        cancelOrder(orderId: $orderId) { order { id status } }
+      }`,
+      { orderId }
+    );
+    loadData();
+  }
+
   async function restockProduct(p: Product) {
     await graphqlFetch(
       `mutation ($id: ID!, $stock: Int!) {
@@ -388,20 +398,38 @@ export default function DashboardPage() {
                     <span className="font-semibold">{o.customerName}</span> ordered{" "}
                     <span className="font-medium">{o.product.name}</span> (${o.product.price})
                   </div>
-                  <select
-                    value={o.status}
-                    onChange={(e) => updateStatus(o.id, e.target.value)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${o.status === "Delivered"
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                      : o.status === "Shipped"
-                        ? "border-blue-300 bg-blue-50 text-blue-700"
-                        : "border-amber-300 bg-amber-50 text-amber-700"
-                      }`}
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="Shipped">Shipped</option>
-                    <option value="Delivered">Delivered</option>
-                  </select>
+                  <div className="flex items-center gap-2">
+                    {o.status === "Cancelled" ? (
+                      <span className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                        Cancelled
+                      </span>
+                    ) : (
+                      <>
+                        <select
+                          value={o.status}
+                          onChange={(e) => updateStatus(o.id, e.target.value)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${o.status === "Delivered"
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                            : o.status === "Shipped"
+                              ? "border-blue-300 bg-blue-50 text-blue-700"
+                              : "border-amber-300 bg-amber-50 text-amber-700"
+                            }`}
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Shipped">Shipped</option>
+                          <option value="Delivered">Delivered</option>
+                        </select>
+                        {o.status !== "Delivered" && (
+                          <button
+                            onClick={() => cancelOrder(o.id)}
+                            className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

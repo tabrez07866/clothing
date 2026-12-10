@@ -126,7 +126,7 @@ class Query(graphene.ObjectType):
         get_admin_user(info)
         total_products=Product.objects.count()
         total_orders=Order.objects.count()
-        total_revenue=Order.objects.aggregate(total=Sum("product__price"))["total"] or 0
+        total_revenue=Order.objects.exclude(status="Cancelled").aggregate(total=Sum("product__price"))["total"] or 0
 
         return StatsType(
             total_products=total_products,
@@ -247,6 +247,26 @@ class UpdateOrderStatus(graphene.Mutation):
         order.save()
         return UpdateOrderStatus(order=order)
 
+class CancelOrder(graphene.Mutation):
+    class Arguments:
+        order_id=graphene.ID(required=True)
+
+    order=graphene.Field(OrderType)
+
+    def mutate(root,info,order_id):
+        order=Order.objects.select_related("product").get(pk=order_id)
+        if order.status =="Cancelled":
+            raise Exception("Order is already cancelled")
+        if order.status == "Delivered":
+            raise Exception("Cannot cancel a delivered order")
+
+        order.status="Cancelled"
+        order.save()
+
+        order.product.stock+=1
+        order.product.save()
+
+        return CancelOrder(order=order)
 
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
@@ -257,6 +277,7 @@ class Mutation(graphene.ObjectType):
     create_order = CreateOrder.Field()
     update_order_status = UpdateOrderStatus.Field()
     update_product=UpdateProduct.Field()
+    cancel_order=CancelOrder.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)

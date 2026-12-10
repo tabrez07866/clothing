@@ -42,6 +42,41 @@ export default function TrackOrdersPage() {
         }
     }
 
+    async function cancelOrder(orderId: string) {
+        try {
+            setError("")
+            await graphqlRequest(
+                `mutation($orderId:ID!){
+                   cancelOrder(orderId:$orderId){
+                     order {
+                       id
+                       status
+                     }
+                   }
+                }`, {
+                orderId
+            }
+            );
+            const data = await graphqlRequest<{ myOrders: Order[] }>(
+                `query($customerName:String!){
+                   myOrders(customerName:$customerName){
+                     id
+                     status
+                     createdAt
+                     product {
+                       name
+                       price
+                     }
+                   }
+                }`,
+                { customerName: customerName.trim() }
+            );
+            setOrders(data.myOrders);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not cancel order");
+        }
+    }
+
     return (
         <main className="mx-auto max-w-2xl px-6 py-10 font-sans">
             <Link href="/" className="text-sm text-zinc-600 hover:underline">
@@ -78,9 +113,19 @@ export default function TrackOrdersPage() {
                                 <p className="font-semibold">{o.product.name}</p>
                                 <p className="text-sm text-zinc-500">${o.product.price}</p>
                             </div>
-                            <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold">
-                                {o.status}
-                            </span>
+                            <div className="flex items-center gap-2">
+                                <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold">
+                                    {o.status}
+                                </span>
+                                {o.status === "Pending" && (
+                                    <button
+                                        onClick={() => cancelOrder(o.id)}
+                                        className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700"
+                                    >
+                                        Cancel
+                                    </button>
+                                )}
+                            </div>
                         </li>
                     ))}
                 </ul>
