@@ -26,18 +26,21 @@ export default function ShopPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [sizeFilter, setSizeFilter] = useState("");
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState("");
 
-  async function loadProducts(searchValue = search, sizeValue = sizeFilter) {
+  async function loadProducts(searchValue = search, sizeValue = sizeFilter, categoryValue = categoryFilter) {
     try {
       setLoading(true);
       setError("");
       const data = await graphqlRequest<{ products: Product[] }>(
-        `query ($search: String, $size: String) {
-          products(search: $search, size: $size) { id name price size stock imageUrl category { name } }
+        `query ($search: String, $size: String, $category: String) {
+          products(search: $search, size: $size,category: $category) { id name price size stock imageUrl category { name } }
         }`,
         {
           search: searchValue || undefined,
           size: sizeValue || undefined,
+          category: categoryValue || undefined,
         }
       );
       setProducts(data.products);
@@ -50,6 +53,9 @@ export default function ShopPage() {
 
   useEffect(() => {
     loadProducts();
+    graphqlRequest<{ categories: { id: string; name: string }[] }>(
+      `{ categories { id name } }`
+    ).then((data) => setCategories(data.categories));
   }, []);
 
   function addToCart(product: Product) {
@@ -134,28 +140,58 @@ export default function ShopPage() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              loadProducts(e.target.value, sizeFilter);
+              loadProducts(e.target.value, sizeFilter, categoryFilter);
             }}
             className="flex-1 min-w-[180px] rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
           />
+
           <div className="flex gap-1.5">
             {SIZES.map((s) => (
               <button
                 key={s || "all"}
                 onClick={() => {
                   setSizeFilter(s);
-                  loadProducts(search, s);
+                  loadProducts(search, s, categoryFilter);
                 }}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  sizeFilter === s
-                    ? "bg-zinc-900 text-white"
-                    : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
-                }`}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${sizeFilter === s
+                  ? "bg-zinc-900 text-white"
+                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+                  }`}
               >
                 {s || "All"}
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="mb-6 flex flex-wrap gap-1.5">
+          <button
+            onClick={() => {
+              setCategoryFilter("");
+              loadProducts(search, sizeFilter, "");
+            }}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${categoryFilter === ""
+                ? "bg-blue-600 text-white"
+                : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+              }`}
+          >
+            All Categories
+          </button>
+          {categories.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => {
+                setCategoryFilter(c.name);
+                loadProducts(search, sizeFilter, c.name);
+              }}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${categoryFilter === c.name
+                  ? "bg-blue-600 text-white"
+                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+                }`}
+            >
+              {c.name}
+            </button>
+          ))}
         </div>
 
         {loading && <p className="mb-4 text-sm text-zinc-500">Loading products...</p>}

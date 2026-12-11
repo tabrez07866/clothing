@@ -86,6 +86,7 @@ class Query(graphene.ObjectType):
         ProductType,
         search=graphene.String(required=False),
         size=graphene.String(required=False),
+        category=graphene.String(required=False),
     )
     # Expose `product(id: ID!)` so /products/[id] can fetch one item
     product = graphene.Field(ProductType, id=graphene.ID(required=True))
@@ -96,12 +97,14 @@ class Query(graphene.ObjectType):
         return Category.objects.all()
 
     # Runs FIRST when `{ products { ... } }` is requested
-    def resolve_products(root, info, search=None, size=None):
+    def resolve_products(root, info, search=None, size=None, category=None):
         qs = Product.objects.select_related("category").all()  # Start with all products (doesn't hit DB yet)
         if search:
             qs = qs.filter(name__icontains=search)  # SQL LIKE '%search%' (case-insensitive)
         if size:
             qs = qs.filter(size__iexact=size)  # SQL = 'size' (case-insensitive)
+        if category:
+            qs=qs.filter(category__name__iexact=category)
         return qs  # Executes the filtered query on SQLite and returns matches
 
     # Runs when Next.js queries `product(id: ...)`
