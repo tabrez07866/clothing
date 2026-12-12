@@ -120,12 +120,32 @@ export default function ShopPage() {
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900">
-      <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <h1 className="text-xl font-bold tracking-tight">Cloths Online Store</h1>
-          <span className="rounded-full bg-zinc-900 px-3 py-1 text-sm font-medium text-white">
-            Cart ({totalItems})
-          </span>
+      <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-sm font-bold text-white">
+              C
+            </span>
+            <span className="text-lg font-bold tracking-tight">CLOTHS</span>
+          </Link>
+
+          <nav className="flex items-center gap-6 text-sm font-medium text-zinc-600">
+            <Link href="/" className="text-zinc-900 hover:text-zinc-900">
+              Shop
+            </Link>
+            <Link href="/orders" className="transition hover:text-zinc-900">
+              Track Orders
+            </Link>
+            <a
+              href="#cart"
+              className="flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-700"
+            >
+              <span>Cart</span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-zinc-900">
+                {totalItems}
+              </span>
+            </a>
+          </nav>
         </div>
       </header>
 
@@ -265,7 +285,7 @@ export default function ShopPage() {
           </div>
         )}
 
-        <section className="mt-10 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <section id="cart" className="mt-10 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-lg font-bold">Shopping Cart ({totalItems})</h2>
           {cart.length === 0 ? (
             <p className="text-sm text-zinc-500">Your cart is empty. Add items above to checkout.</p>
