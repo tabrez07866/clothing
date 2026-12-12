@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 
 # Create your models here.
 
@@ -41,4 +42,26 @@ class Review(models.Model):
     rating = models.PositiveIntegerField(default=5)
     comment = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DashboardMenu(models.Model):
+    key=models.CharField(max_length=50,unique=True)
+    label=models.CharField(max_length=80)
+    route=models.CharField(max_length=120,blank=True,default="")
+    icon=models.CharField(max_length=40,blank=True,default="grid")
+    parent=models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
+    order=models.PositiveIntegerField(default=0)
+    allowed_users=models.ManyToManyField(
+        settings.AUTH_USER_MODEL,blank=True,related_name="dashboard_menus"
+    )
+
+    def __str__(self):
+        return f"{self.parent.label} -> {self.label}" if self.parent else self.label
+
 

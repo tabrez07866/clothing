@@ -1,33 +1,9 @@
-"""
-====================================================================
-HOW GRAPHQL EXECUTES REQUESTS IN THIS FILE
-====================================================================
-When Next.js sends a POST request to http://localhost:8000/graphql/:
-  urls.py -> sends the request to `schema` (at the bottom of this file).
-
-1) IF THE REQUEST IS A "query" (reading data, e.g. `{ products { id name } }`):
-   - Step 1: `schema` looks inside `class Query`.
-   - Step 2: `Query` finds the field `products` and automatically calls
-             `resolve_products(root, info)`.
-             (Rule: for any field named `xyz`, Graphene calls `resolve_xyz`.)
-   - Step 3: `resolve_products` fetches rows from SQLite (`Product.objects.all()`).
-   - Step 4: `ProductType` converts each row into JSON (only the fields requested).
-
-2) IF THE REQUEST IS A "mutation" (changing data, e.g. `mutation { createOrder(...) }`):
-   - Step 1: `schema` looks inside `class Mutation`.
-   - Step 2: `Mutation` maps `createOrder` (camelCase in JS) -> `create_order` -> `CreateOrder`.
-   - Step 3: Graphene checks `CreateOrder.Arguments` (validates inputs).
-   - Step 4: Graphene calls `CreateOrder.mutate(root, info, ...)`, saves to SQLite,
-             and returns the result as JSON.
-====================================================================
-"""
-
 import graphene
 from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db.models import Sum
-from .models import Category,Product, Order,Review
+from .models import Category,Product, Order,Review,DashboardMenu
 
 signer = TimestampSigner()
 User = get_user_model()
@@ -78,6 +54,25 @@ class StatsType(graphene.ObjectType):
     total_orders=graphene.Int()
     total_revenue=graphene.Float()
 
+class UserType(DjangoObjectType):
+    class Meta:
+        model = User
+        fields = ("id", "username", "is_superuser")
+
+
+class DashboardMenuType(DjangoObjectType):
+    children = graphene.List(lambda: DashboardMenuType)
+
+    class Meta:
+        model=DashboardMenu
+        fields=("id","key","label","route","icon","order","allowed_users")
+
+    def resolve_children(self,info):
+        user=get_admin_user(info)
+        qs = self.children.order_by("order")
+        if user.is_superuser:
+            return qs
+        return qs.filter(allowed_users=user)
 
 
 # ====================================================================
@@ -87,6 +82,9 @@ class Query(graphene.ObjectType):
     # Allow `products` to optionally receive `search` and `size` from the 
     categories=graphene.List(CategoryType)
     stats = graphene.Field(StatsType)
+    my_menus = graphene.List(DashboardMenuType)
+    all_menus=graphene.List(DashboardMenuType)
+    staff_users=graphene.List(UserType)
 
     products = graphene.List(
         ProductType,
@@ -149,6 +147,25 @@ class Query(graphene.ObjectType):
             total_orders=total_orders,
             total_revenue=float(total_revenue),
         )
+
+    def resolve_my_menus(root,info):
+        user=get_admin_user(info)
+        qs = DashboardMenu.objects.filter(parent__isnull=True).order_by("order")
+        if user.is_superuser:
+            return qs
+        return qs.filter(allowed_users=user)
+    
+    def resolve_all_menus(root,info):
+        user=get_admin_user(info)
+        if not user.is_superuser:
+            raise Exception("Superuser required")
+        return DashboardMenu.objects.prefetch_related("allowed_users").order_by("order")
+
+    def resolve_staff_users(root,info):
+        user=get_admin_user(info)
+        if not user.is_superuser:
+            raise Exception("Superuser required")
+        return User.objects.filter(is_staff=True,is_superuser=False)
 
 # ====================================================================
 # MUTATIONS (Write operations: Create / Update / Delete / Login)
@@ -305,6 +322,26 @@ class AddReview(graphene.Mutation):
         )
         return AddReview(review=review)
 
+class ToggleMenuAccess(graphene.Mutation):
+    class Arguments:
+        menu_id=graphene.ID(required=True)
+        user_id=graphene.ID(required=True)
+     
+    ok = graphene.Boolean()
+
+    def mutate(root, info, menu_id, user_id):
+        admin=get_admin_user(info)
+
+        if not admin.is_superuser:
+            raise Exception("Superuser required")
+        menu=DashboardMenu.objects.get(pk=menu_id)
+        target_user=User.objects.get(pk=user_id,is_staff=True)
+        if menu.allowed_users.filter(pk=target_user.id).exists():
+            menu.allowed_users.remove(target_user)
+        else:
+            menu.allowed_users.add(target_user)
+        return ToggleMenuAccess(ok=True)
+
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
     login = Login.Field()
@@ -316,6 +353,7 @@ class Mutation(graphene.ObjectType):
     update_product = UpdateProduct.Field()
     cancel_order = CancelOrder.Field()
     add_review = AddReview.Field()
+    toggle_menu_access=ToggleMenuAccess.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)

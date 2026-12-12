@@ -69,3 +69,34 @@ flowchart TD
    * **Mutations** call `<ClassName>.mutate(root, info, ...)` (e.g., `CreateOrder`, `CreateProduct`, `UpdateProduct`).
    * **Admin Protection:** Admin-only actions call `get_admin_user(info)` first to verify the `Bearer` token from `dashboard/`.
 4. **Database (`store/models.py` → `db.sqlite3`):** Django ORM reads/writes rows in SQLite and returns the result as JSON back to Next.js.
+
+---
+
+## Pages, Routes & Features Built
+
+### 1. Customer Website (`website/` — `http://localhost:3000`)
+| Route | File | What it does |
+| :--- | :--- | :--- |
+| `/` | `website/app/page.tsx` | Storefront with sticky header, search, size & category filter pills, price sorting, product cards, and Shopping Cart + Checkout |
+| `/products/[id]` | `website/app/products/[id]/page.tsx` | Product detail page with image, category, stock, and 1–5 ★ customer reviews + review form |
+| `/orders` | `website/app/orders/page.tsx` | Track orders by customer name and cancel `Pending` orders (automatically restores stock) |
+
+### 2. Admin Dashboard (`dashboard/` — `http://localhost:3001`)
+| Route / Tab | File | What it does |
+| :--- | :--- | :--- |
+| `/` (Store Management) | `dashboard/app/page.tsx` | Token-protected Admin Login, stats cards (Products, Orders, Pending, Revenue), add categories, add/edit-price/restock/delete products, update/cancel orders |
+| `/` (Media Library tab) | `dashboard/app/page.tsx` | Upload product images to Cloudinary, preview gallery, **Copy URL**, or click **Use in Product** |
+
+### 3. Shared Backend (`backend/` — `http://localhost:8000`)
+| Endpoint | File | What it does |
+| :--- | :--- | :--- |
+| `/graphql/` | `backend/store/schema.py` | **Queries:** `products`, `product`, `categories`, `orders`, `myOrders`, `stats`, `myMenus`, `allMenus`, `staffUsers`<br/>**Mutations:** `login`, `createCategory`, `createProduct`, `updateProduct`, `deleteProduct`, `createOrder`, `updateOrderStatus`, `cancelOrder`, `addReview`, `toggleMenuAccess` |
+| `/upload/` | `backend/store/views.py` | Admin-protected endpoint that uploads images to Cloudinary and returns `{ "url": "..." }` |
+| `/admin/` | `backend/store/admin.py` | Built-in Django Admin panel for `Category`, `Product`, `Order`, `Review`, and `DashboardMenu` |
+
+### 4. Database Models (`backend/store/models.py`)
+* **`Category`:** `name`
+* **`Product`:** `name`, `price`, `size`, `stock`, `image_url`, `category` (`ForeignKey` → `Category`)
+* **`Order`:** `product` (`ForeignKey` → `Product`), `customer_name`, `status`, `created_at`
+* **`Review`:** `product` (`ForeignKey` → `Product`), `author_name`, `rating`, `comment`, `created_at`
+* **`DashboardMenu`:** `key`, `label`, `route`, `icon`, `parent` (`ForeignKey("self")`), `order`, `allowed_users` (`ManyToManyField` → `User`)
