@@ -1,3 +1,4 @@
+from decimal import Decimal
 import graphene
 from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
@@ -213,7 +214,7 @@ class CreateProduct(graphene.Mutation):
 
     def mutate(root, info, name, price, size="M", stock=10, category_id=None,image_url=""):
         get_admin_user(info)  # admin only
-        product = Product.objects.create(name=name, price=price, size=size, stock=stock,category_id=category_id or None,image_url=image_url,)
+        product = Product.objects.create(name=name, price=Decimal(str(price)), size=size, stock=stock, category_id=category_id or None, image_url=image_url)
         return CreateProduct(product=product)
 
 
@@ -242,7 +243,7 @@ class UpdateProduct(graphene.Mutation):
         product=Product.objects.get(pk=id)
 
         if price is not None:
-            product.price=price
+            product.price = Decimal(str(price))
         if stock is not None:
             product.stock=stock
         product.save()

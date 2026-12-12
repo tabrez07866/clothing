@@ -1,0 +1,292 @@
+"use client";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { DataTable, Column } from "@/components/DataTable";
+import { adminGraphql, UPLOAD_URL } from "@/lib/graphql";
+
+type Category = { id: string; name: string };
+type Product = {
+  id: string;
+  name: string;
+  price: string;
+  size: string;
+  stock: number;
+  imageUrl: string;
+  category?: { name: string } | null;
+};
+
+function ProductsContent() {
+  const searchParams = useSearchParams();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [size, setSize] = useState("M");
+  const [categoryId, setCategoryId] = useState("");
+  const [imageUrl, setImageUrl] = useState(searchParams.get("imageUrl") || "");
+  const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editPrice, setEditPrice] = useState("");
+
+  async function loadProducts() {
+    const data = await adminGraphql<{ products: Product[]; categories: Category[] }>(`{
+      categories { id name }
+      products { id name price size stock imageUrl category { name } }
+    }`);
+    setProducts(data.products || []);
+    setCategories(data.categories || []);
+  }
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const token = localStorage.getItem("admin_token");
+    if (!file || !token) return;
+    try {
+      setUploading(true);
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(UPLOAD_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.url) setImageUrl(data.url);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function addProduct(e: React.FormEvent) {
+    e.preventDefault();
+    await adminGraphql(
+      `mutation ($name: String!, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String) {
+        createProduct(name: $name, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl) {
+          product { id }
+        }
+      }`,
+      { name, price: parseFloat(price), size, categoryId: categoryId || null, imageUrl }
+    );
+    setName("");
+    setPrice("");
+    setCategoryId("");
+    setImageUrl("");
+    loadProducts();
+  }
+
+  async function restockProduct(p: Product) {
+    await adminGraphql(
+      `mutation ($id: ID!, $stock: Int!) {
+        updateProduct(id: $id, stock: $stock) { product { id stock } }
+      }`,
+      { id: p.id, stock: p.stock + 5 }
+    );
+    loadProducts();
+  }
+
+  async function savePrice(id: string) {
+    const parsed = parseFloat(editPrice);
+    if (isNaN(parsed)) return;
+    await adminGraphql(
+      `mutation ($id: ID!, $price: Float!) {
+        updateProduct(id: $id, price: $price) { product { id price } }
+      }`,
+      { id, price: parsed }
+    );
+    setEditingId(null);
+    loadProducts();
+  }
+
+  async function deleteProduct(id: string) {
+    await adminGraphql(`mutation ($id: ID!) { deleteProduct(id: $id) { ok } }`, { id });
+    loadProducts();
+  }
+
+  const productColumns: Column<Product>[] = [
+    {
+      header: "Product",
+      render: (p) => (
+        <div className="flex items-center gap-3">
+          {p.imageUrl ? (
+            <img src={p.imageUrl} alt={p.name} className="h-10 w-10 rounded-lg object-cover border border-zinc-200" />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-xs text-zinc-400">
+              N/A
+            </div>
+          )}
+          <span className="font-semibold text-zinc-900">{p.name}</span>
+        </div>
+      ),
+    },
+    {
+      header: "Category",
+      render: (p) =>
+        p.category ? (
+          <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+            {p.category.name}
+          </span>
+        ) : (
+          <span className="text-zinc-400">—</span>
+        ),
+    },
+    {
+      header: "Size",
+      render: (p) => (
+        <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{p.size}</span>
+      ),
+    },
+    {
+      header: "Price",
+      render: (p) =>
+        editingId === p.id ? (
+          <div className="flex items-center gap-1.5">
+            <input
+              type="number"
+              step="0.01"
+              value={editPrice}
+              onChange={(e) => setEditPrice(e.target.value)}
+              className="w-20 rounded border border-zinc-300 px-2 py-1 text-sm"
+            />
+            <button
+              onClick={() => savePrice(p.id)}
+              className="rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+            >
+              Save
+            </button>
+            <button
+              onClick={() => setEditingId(null)}
+              className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <span className="font-medium">${p.price}</span>
+        ),
+    },
+    {
+      header: "Stock",
+      render: (p) => (
+        <span className={p.stock > 0 ? "font-medium text-emerald-600" : "font-medium text-red-500"}>
+          {p.stock}
+        </span>
+      ),
+    },
+    {
+      header: "Actions",
+      className: "text-right",
+      render: (p) => (
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={() => {
+              setEditingId(p.id);
+              setEditPrice(p.price);
+            }}
+            className="rounded border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100"
+          >
+            Edit Price
+          </button>
+          <button
+            onClick={() => restockProduct(p)}
+            className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+          >
+            +5 Stock
+          </button>
+          <button
+            onClick={() => deleteProduct(p.id)}
+            className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700"
+          >
+            Delete
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <main className="mx-auto max-w-5xl p-8 text-zinc-900">
+      <h1 className="mb-6 text-2xl font-bold">Products</h1>
+
+      <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <h2 className="mb-4 text-lg font-bold">Add New Product</h2>
+        <form onSubmit={addProduct} className="flex flex-wrap gap-3">
+          <input
+            placeholder="Product name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            className="flex-1 min-w-[180px] rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <input
+            placeholder="Price ($)"
+            type="number"
+            step="0.01"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            required
+            className="w-28 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <input
+            placeholder="Image URL (optional)"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            className="flex-1 min-w-[200px] rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <label className="cursor-pointer rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+            {uploading ? "Uploading..." : "Upload Image"}
+            <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+          </label>
+          <select
+            value={size}
+            onChange={(e) => setSize(e.target.value)}
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          >
+            <option value="S">S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+            <option value="XL">XL</option>
+          </select>
+          <select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          >
+            <option value="">No Category</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+          >
+            Add Product
+          </button>
+        </form>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-bold">All Products ({products.length})</h2>
+        <DataTable
+          columns={productColumns}
+          data={products}
+          keyExtractor={(p) => p.id}
+          emptyMessage="No products yet. Add your first product above."
+        />
+      </section>
+    </main>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense fallback={<p className="p-8 text-sm text-zinc-500">Loading products...</p>}>
+      <ProductsContent />
+    </Suspense>
+  );
+}
