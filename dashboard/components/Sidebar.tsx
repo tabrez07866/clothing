@@ -1,11 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LayoutGrid, Package, ShoppingBag, Image, Shield, ChevronDown } from "lucide-react";
-
-const GRAPHQL_URL =
-  process.env.NEXT_PUBLIC_GRAPHQL_URL || "http://localhost:8000/graphql/";
 
 export type MenuNode = {
   id: string;
@@ -24,59 +21,9 @@ const ICONS: Record<string, React.ReactNode> = {
   shield: <Shield className="h-4 w-4" />,
 };
 
-export function Sidebar() {
+export function Sidebar({ menus }: { menus: MenuNode[] }) {
   const pathname = usePathname();
-  const [menus, setMenus] = useState<MenuNode[]>([]);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [hasToken, setHasToken] = useState(false);
-
-  async function loadMenus() {
-    const token = localStorage.getItem("admin_token");
-    if (!token) {
-      setHasToken(false);
-      setMenus([]);
-      return;
-    }
-    setHasToken(true);
-    try {
-      const res = await fetch(GRAPHQL_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          query: `{
-            myMenus {
-              id
-              key
-              label
-              route
-              icon
-              children {
-                id
-                key
-                label
-                route
-              }
-            }
-          }`,
-        }),
-      });
-      const json = await res.json();
-      setMenus(json.data?.myMenus || []);
-    } catch {
-      setMenus([]);
-    }
-  }
-
-  useEffect(() => {
-    loadMenus();
-    window.addEventListener("admin_auth_change", loadMenus);
-    return () => window.removeEventListener("admin_auth_change", loadMenus);
-  }, []);
-
-  if (!hasToken) return null;
 
   return (
     <aside className="min-h-screen w-60 shrink-0 border-r border-zinc-200 bg-white p-4">

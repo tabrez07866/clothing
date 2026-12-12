@@ -28,9 +28,12 @@ def upload_image(request):
         return JsonResponse({"error": "Admin login required"}, status=401)
     try:
         user_id = signer.unsign(auth.split(" ", 1)[1], max_age=86400)
-        User.objects.get(pk=user_id, is_staff=True)
+        user = User.objects.get(pk=user_id, is_staff=True)
     except (BadSignature, SignatureExpired, User.DoesNotExist):
         return JsonResponse({"error": "Invalid or expired token"}, status=401)
+
+    if not user.is_superuser and not user.dashboard_menus.filter(key="media").exists():
+        return JsonResponse({"error": "No permission to upload media"}, status=403)
 
     image_file = request.FILES.get("file")
     if not image_file:

@@ -26,6 +26,13 @@ def get_admin_user(info):
         raise Exception("Invalid or expired token")
 
 
+def require_menu_access(info, menu_key):
+    user = get_admin_user(info)
+    if not user.is_superuser and not user.dashboard_menus.filter(key=menu_key).exists():
+        raise Exception(f"Access denied: missing '{menu_key}' permission")
+    return user
+
+
 # ====================================================================
 # TYPES (Step 4 of a Query: shapes database rows into GraphQL JSON)
 # ====================================================================
@@ -125,7 +132,7 @@ class Query(graphene.ObjectType):
 
     # Runs FIRST when `{ orders { ... } }` is requested
     def resolve_orders(root, info):
-        get_admin_user(info)  # gatekeeper: stops here if not a logged-in admin
+        require_menu_access(info, "orders")
         return Order.objects.select_related("product").all()
     
     my_orders=graphene.List(OrderType,customer_name=graphene.String(required=True))
@@ -196,7 +203,7 @@ class CreateCategory(graphene.Mutation):
     category = graphene.Field(CategoryType)
 
     def mutate(root, info, name):
-        get_admin_user(info)
+        require_menu_access(info, "categories")
         category = Category.objects.create(name=name)
         return CreateCategory(category=category)
 
@@ -213,7 +220,7 @@ class CreateProduct(graphene.Mutation):
     product = graphene.Field(ProductType)
 
     def mutate(root, info, name, price, size="M", stock=10, category_id=None,image_url=""):
-        get_admin_user(info)  # admin only
+        require_menu_access(info, "products")
         product = Product.objects.create(name=name, price=Decimal(str(price)), size=size, stock=stock, category_id=category_id or None, image_url=image_url)
         return CreateProduct(product=product)
 
@@ -225,7 +232,7 @@ class DeleteProduct(graphene.Mutation):
     ok = graphene.Boolean()
 
     def mutate(root, info, id):
-        get_admin_user(info)  # admin only
+        require_menu_access(info, "products")
         Product.objects.filter(pk=id).delete()
         return DeleteProduct(ok=True)
       
@@ -239,7 +246,7 @@ class UpdateProduct(graphene.Mutation):
     product=graphene.Field(ProductType)
 
     def mutate(root, info, id, price=None, stock=None):
-        get_admin_user(info) # admin only 
+        require_menu_access(info, "products")
         product=Product.objects.get(pk=id)
 
         if price is not None:
@@ -276,7 +283,7 @@ class UpdateOrderStatus(graphene.Mutation):
     order = graphene.Field(OrderType)
 
     def mutate(root, info, order_id, status):
-        get_admin_user(info)  # admin only
+        require_menu_access(info, "orders")
         order = Order.objects.get(pk=order_id)
         order.status = status
         order.save()
