@@ -33,3 +33,12 @@ class Order(models.Model):
     status = models.CharField(max_length=20,default="Pending")
     created_at=models.DateTimeField(auto_now_add=True)
 
+class Review(models.Model):
+    product = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="reviews"
+    )
+    author_name = models.CharField(max_length=80, default="Guest")
+    rating = models.PositiveIntegerField(default=5)
+    comment = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+

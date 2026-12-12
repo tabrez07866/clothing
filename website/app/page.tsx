@@ -28,19 +28,21 @@ export default function ShopPage() {
   const [sizeFilter, setSizeFilter] = useState("");
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [sort, setSort] = useState("");
 
-  async function loadProducts(searchValue = search, sizeValue = sizeFilter, categoryValue = categoryFilter) {
+  async function loadProducts(searchValue = search, sizeValue = sizeFilter, categoryValue = categoryFilter, sortValue = sort) {
     try {
       setLoading(true);
       setError("");
       const data = await graphqlRequest<{ products: Product[] }>(
-        `query ($search: String, $size: String, $category: String) {
-          products(search: $search, size: $size,category: $category) { id name price size stock imageUrl category { name } }
+        `query ($search: String, $size: String, $category: String,$sort:String) {
+          products(search: $search, size: $size,category: $category,sort:$sort) { id name price size stock imageUrl category { name } }
         }`,
         {
           search: searchValue || undefined,
           size: sizeValue || undefined,
           category: categoryValue || undefined,
+          sort: sortValue || undefined,
         }
       );
       setProducts(data.products);
@@ -145,6 +147,19 @@ export default function ShopPage() {
             className="flex-1 min-w-[180px] rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
           />
 
+          <select
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              loadProducts(search, sizeFilter, categoryFilter, e.target.value);
+            }}
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
+          >
+            <option value="">Newest</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+          </select>
+
           <div className="flex gap-1.5">
             {SIZES.map((s) => (
               <button
@@ -171,8 +186,8 @@ export default function ShopPage() {
               loadProducts(search, sizeFilter, "");
             }}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${categoryFilter === ""
-                ? "bg-blue-600 text-white"
-                : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+              ? "bg-blue-600 text-white"
+              : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
               }`}
           >
             All Categories
@@ -185,8 +200,8 @@ export default function ShopPage() {
                 loadProducts(search, sizeFilter, c.name);
               }}
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${categoryFilter === c.name
-                  ? "bg-blue-600 text-white"
-                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+                ? "bg-blue-600 text-white"
+                : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
                 }`}
             >
               {c.name}
@@ -209,7 +224,7 @@ export default function ShopPage() {
                 key={p.id}
                 className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md"
               >
-                <div>
+                <Link href={`/products/${p.id}`} className="block">
                   {p.imageUrl && (
                     <img
                       src={p.imageUrl}
@@ -218,9 +233,9 @@ export default function ShopPage() {
                     />
                   )}
                   <div className="mb-2 flex items-start justify-between gap-2">
-                    <Link href={`/products/${p.id}`} className="text-lg font-semibold hover:underline">
+                    <span className="text-lg font-semibold hover:underline">
                       {p.name}
-                    </Link>
+                    </span>
                     <div className="flex items-center gap-1.5">
                       {p.category && (
                         <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
@@ -236,7 +251,7 @@ export default function ShopPage() {
                   <p className={`mt-1 text-xs font-medium ${p.stock > 0 ? "text-emerald-600" : "text-red-500"}`}>
                     {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
                   </p>
-                </div>
+                </Link>
 
                 <button
                   onClick={() => addToCart(p)}

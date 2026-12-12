@@ -27,7 +27,7 @@ from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db.models import Sum
-from .models import Category,Product, Order
+from .models import Category,Product, Order,Review
 
 signer = TimestampSigner()
 User = get_user_model()
@@ -55,7 +55,7 @@ def get_admin_user(info):
 class ProductType(DjangoObjectType):
     class Meta:
         model = Product
-        fields = ("id", "name", "price", "size", "stock","image_url","category")
+        fields = ("id", "name", "price", "size", "stock","image_url","category", "reviews")
 
 
 class OrderType(DjangoObjectType):
@@ -68,10 +68,16 @@ class CategoryType(DjangoObjectType):
         model=Category
         fields=("id","name")
 
+class ReviewType(DjangoObjectType):
+    class Meta:
+        model=Review
+        fields=("id","author_name","rating","comment","created_at")
+
 class StatsType(graphene.ObjectType):
     total_products=graphene.Int()
     total_orders=graphene.Int()
     total_revenue=graphene.Float()
+
 
 
 # ====================================================================
@@ -87,6 +93,7 @@ class Query(graphene.ObjectType):
         search=graphene.String(required=False),
         size=graphene.String(required=False),
         category=graphene.String(required=False),
+        sort=graphene.String(required=False),
     )
     # Expose `product(id: ID!)` so /products/[id] can fetch one item
     product = graphene.Field(ProductType, id=graphene.ID(required=True))
@@ -97,7 +104,7 @@ class Query(graphene.ObjectType):
         return Category.objects.all()
 
     # Runs FIRST when `{ products { ... } }` is requested
-    def resolve_products(root, info, search=None, size=None, category=None):
+    def resolve_products(root, info, search=None, size=None, category=None,sort=None):
         qs = Product.objects.select_related("category").all()  # Start with all products (doesn't hit DB yet)
         if search:
             qs = qs.filter(name__icontains=search)  # SQL LIKE '%search%' (case-insensitive)
@@ -105,6 +112,12 @@ class Query(graphene.ObjectType):
             qs = qs.filter(size__iexact=size)  # SQL = 'size' (case-insensitive)
         if category:
             qs=qs.filter(category__name__iexact=category)
+        if sort=="price_asc":
+            qs=qs.order_by("price")
+        elif sort=="price_desc":
+            qs=qs.order_by("-price")
+        else:
+            qs=qs.order_by("-id")
         return qs  # Executes the filtered query on SQLite and returns matches
 
     # Runs when Next.js queries `product(id: ...)`
@@ -272,6 +285,26 @@ class CancelOrder(graphene.Mutation):
 
         return CancelOrder(order=order)
 
+
+class AddReview(graphene.Mutation):
+    class Arguments:
+        product_id = graphene.ID(required=True)
+        author_name = graphene.String(required=False)
+        rating = graphene.Int(required=True)
+        comment = graphene.String(required=False)
+
+    review = graphene.Field(ReviewType)
+
+    def mutate(root, info, product_id, rating, author_name="Guest", comment=""):
+        product = Product.objects.get(pk=product_id)
+        review = Review.objects.create(
+            product=product,
+            author_name=author_name,
+            rating=max(1, min(5, rating)),
+            comment=comment,
+        )
+        return AddReview(review=review)
+
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
     login = Login.Field()
@@ -280,8 +313,9 @@ class Mutation(graphene.ObjectType):
     delete_product = DeleteProduct.Field()
     create_order = CreateOrder.Field()
     update_order_status = UpdateOrderStatus.Field()
-    update_product=UpdateProduct.Field()
-    cancel_order=CancelOrder.Field()
+    update_product = UpdateProduct.Field()
+    cancel_order = CancelOrder.Field()
+    add_review = AddReview.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
