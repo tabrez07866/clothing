@@ -29,6 +29,10 @@ export default function ShopPage() {
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [sort, setSort] = useState("");
+  const [desktopSlides, setDesktopSlides] = useState<string[]>([]);
+  const [mobileSlides, setMobileSlides] = useState<string[]>([]);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [addedId, setAddedId] = useState<string | null>(null);
 
   async function loadProducts(searchValue = search, sizeValue = sizeFilter, categoryValue = categoryFilter, sortValue = sort) {
     try {
@@ -58,10 +62,47 @@ export default function ShopPage() {
     graphqlRequest<{ categories: { id: string; name: string }[] }>(
       `{ categories { id name } }`
     ).then((data) => setCategories(data.categories));
+
+    graphqlRequest<{ shopMeta: { key: string; value: string }[] }>(
+      `{ shopMeta(keys: ["banner_slider"]) { key value } }`
+    )
+      .then((data) => {
+        const entry = data.shopMeta?.[0];
+        if (entry?.value) {
+          const parsed: Record<string, string> =
+            typeof entry.value === "string" ? JSON.parse(entry.value) : entry.value;
+          const keys = Object.keys(parsed).sort();
+          setDesktopSlides(
+            keys
+              .filter((k) => k.startsWith("desktop") || k.startsWith("deskop"))
+              .map((k) => parsed[k])
+              .filter(Boolean)
+          );
+          setMobileSlides(
+            keys
+              .filter((k) => k.startsWith("mobile"))
+              .map((k) => parsed[k])
+              .filter(Boolean)
+          );
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const totalSlides = Math.max(desktopSlides.length, mobileSlides.length);
+
+  useEffect(() => {
+    if (totalSlides <= 1) return;
+    const timer = setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % totalSlides);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [totalSlides]);
 
   function addToCart(product: Product) {
     setStatus("");
+    setAddedId(product.id);
+    setTimeout(() => setAddedId((curr) => (curr === product.id ? null : curr)), 900);
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
@@ -119,29 +160,35 @@ export default function ShopPage() {
   const total = cart.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900">
-      <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
+      <div className="bg-stone-900 px-4 py-1.5 text-center text-[11px] font-medium tracking-wider text-stone-200 uppercase">
+        New Season Drop · Free Express Shipping Available
+      </div>
+
+      <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-[#FAF8F5]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-sm font-bold text-white">
-              C
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-sm font-bold text-amber-200">
+              H
             </span>
-            <span className="text-lg font-bold tracking-tight">CLOTHS</span>
+            <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-wide sm:text-xl">
+              HAUTECLOTH
+            </span>
           </Link>
 
-          <nav className="flex items-center gap-6 text-sm font-medium text-zinc-600">
-            <Link href="/" className="text-zinc-900 hover:text-zinc-900">
+          <nav className="flex items-center gap-3 text-xs font-medium text-stone-600 sm:gap-6 sm:text-sm">
+            <Link href="/" className="hidden text-stone-900 sm:inline-block">
               Shop
             </Link>
-            <Link href="/orders" className="transition hover:text-zinc-900">
-              Track Orders
+            <Link href="/orders" className="rounded-full px-2.5 py-1 transition hover:bg-stone-200/60 hover:text-stone-900">
+              Orders
             </Link>
             <a
               href="#cart"
-              className="flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-700"
+              className="flex items-center gap-2 rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-amber-800 sm:px-4 sm:text-sm"
             >
               <span>Cart</span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-zinc-900">
+              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-stone-900">
                 {totalItems}
               </span>
             </a>
@@ -149,14 +196,79 @@ export default function ShopPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <input
-            placeholder="Your name"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
-          />
+      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
+        {totalSlides > 0 && (
+          <section className="relative mb-6 overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8">
+            {desktopSlides.length > 0 && (
+              <img
+                src={desktopSlides[slideIndex % desktopSlides.length]}
+                alt={`Banner ${slideIndex + 1}`}
+                className="hidden h-auto w-full sm:block"
+              />
+            )}
+            {mobileSlides.length > 0 && (
+              <img
+                src={mobileSlides[slideIndex % mobileSlides.length]}
+                alt={`Banner ${slideIndex + 1}`}
+                className="block h-auto w-full sm:hidden"
+              />
+            )}
+
+            {totalSlides > 1 && (
+              <>
+                <button
+                  onClick={() => setSlideIndex((prev) => (prev - 1 + totalSlides) % totalSlides)}
+                  aria-label="Previous slide"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/45 px-2.5 py-1 text-base text-white backdrop-blur-sm transition hover:bg-black/75 sm:left-4 sm:px-3 sm:py-1.5 sm:text-lg"
+                >
+                  ‹
+                </button>
+                <button
+                  onClick={() => setSlideIndex((prev) => (prev + 1) % totalSlides)}
+                  aria-label="Next slide"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/45 px-2.5 py-1 text-base text-white backdrop-blur-sm transition hover:bg-black/75 sm:right-4 sm:px-3 sm:py-1.5 sm:text-lg"
+                >
+                  ›
+                </button>
+                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2">
+                  {Array.from({ length: totalSlides }).map((_, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setSlideIndex(idx)}
+                      aria-label={`Slide ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all ${
+                        idx === slideIndex ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/85"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        <div className="mb-4 flex flex-col gap-2.5 sm:mb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="flex gap-2">
+            <input
+              placeholder="Your name"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className="w-1/2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm shadow-xs outline-none transition focus:border-stone-900 sm:w-40"
+            />
+            <select
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                loadProducts(search, sizeFilter, categoryFilter, e.target.value);
+              }}
+              className="w-1/2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm shadow-xs outline-none transition focus:border-stone-900 sm:w-auto"
+            >
+              <option value="">Newest</option>
+              <option value="price_asc">Price: Low → High</option>
+              <option value="price_desc">Price: High → Low</option>
+            </select>
+          </div>
+
           <input
             placeholder="Search clothes..."
             value={search}
@@ -164,23 +276,10 @@ export default function ShopPage() {
               setSearch(e.target.value);
               loadProducts(e.target.value, sizeFilter, categoryFilter);
             }}
-            className="flex-1 min-w-[180px] rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
+            className="flex-1 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm shadow-xs outline-none transition focus:border-stone-900"
           />
 
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              loadProducts(search, sizeFilter, categoryFilter, e.target.value);
-            }}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
-          >
-            <option value="">Newest</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-          </select>
-
-          <div className="flex gap-1.5">
+          <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             {SIZES.map((s) => (
               <button
                 key={s || "all"}
@@ -188,27 +287,29 @@ export default function ShopPage() {
                   setSizeFilter(s);
                   loadProducts(search, s, categoryFilter);
                 }}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${sizeFilter === s
-                  ? "bg-zinc-900 text-white"
-                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
-                  }`}
+                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                  sizeFilter === s
+                    ? "bg-stone-900 text-white shadow-xs"
+                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+                }`}
               >
-                {s || "All"}
+                {s || "All Sizes"}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="mb-6 flex flex-wrap gap-1.5">
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
           <button
             onClick={() => {
               setCategoryFilter("");
               loadProducts(search, sizeFilter, "");
             }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${categoryFilter === ""
-              ? "bg-blue-600 text-white"
-              : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
-              }`}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${
+              categoryFilter === ""
+                ? "bg-amber-700 text-white shadow-xs"
+                : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+            }`}
           >
             All Categories
           </button>
@@ -219,105 +320,114 @@ export default function ShopPage() {
                 setCategoryFilter(c.name);
                 loadProducts(search, sizeFilter, c.name);
               }}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${categoryFilter === c.name
-                ? "bg-blue-600 text-white"
-                : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
-                }`}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                categoryFilter === c.name
+                  ? "bg-amber-700 text-white shadow-xs"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+              }`}
             >
               {c.name}
             </button>
           ))}
         </div>
 
-        {loading && <p className="mb-4 text-sm text-zinc-500">Loading products...</p>}
-        {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</p>}
-        {status && <p className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-700">{status}</p>}
+        {loading && <p className="mb-4 text-sm text-stone-500">Loading collection...</p>}
+        {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+        {status && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">{status}</p>}
 
         {!loading && products.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-zinc-500">
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
             No matching clothes found.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
             {products.map((p) => (
               <div
                 key={p.id}
-                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+                className="group flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4"
               >
                 <Link href={`/products/${p.id}`} className="block">
                   {p.imageUrl && (
-                    <img
-                      src={p.imageUrl}
-                      alt={p.name}
-                      className="mb-3 h-44 w-full rounded-lg object-cover"
-                    />
-                  )}
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <span className="text-lg font-semibold hover:underline">
-                      {p.name}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {p.category && (
-                        <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
-                          {p.category.name}
-                        </span>
-                      )}
-                      <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">
-                        {p.size}
-                      </span>
+                    <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                      />
                     </div>
+                  )}
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1">
+                    {p.category && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 sm:text-xs">
+                        {p.category.name}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700 sm:text-xs">
+                      {p.size}
+                    </span>
                   </div>
-                  <p className="text-xl font-bold text-zinc-900">${p.price}</p>
-                  <p className={`mt-1 text-xs font-medium ${p.stock > 0 ? "text-emerald-600" : "text-red-500"}`}>
-                    {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
-                  </p>
+                  <h3 className="line-clamp-1 font-[family-name:var(--font-display)] text-sm font-semibold text-stone-900 group-hover:underline sm:text-lg">
+                    {p.name}
+                  </h3>
+                  <div className="mt-1 flex items-center justify-between">
+                    <p className="text-base font-bold text-stone-900 sm:text-xl">${p.price}</p>
+                    <p className={`text-[11px] font-medium sm:text-xs ${p.stock > 0 ? "text-emerald-700" : "text-red-500"}`}>
+                      {p.stock > 0 ? `${p.stock} left` : "Sold out"}
+                    </p>
+                  </div>
                 </Link>
 
                 <button
                   onClick={() => addToCart(p)}
                   disabled={p.stock <= 0}
-                  className="mt-4 w-full rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
+                  className={`mt-3 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white transition active:scale-95 sm:mt-4 sm:py-2.5 sm:text-sm ${
+                    addedId === p.id
+                      ? "bg-emerald-600"
+                      : "bg-stone-900 hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300"
+                  }`}
                 >
-                  {p.stock > 0 ? "Add to Cart" : "Out of Stock"}
+                  {p.stock <= 0 ? "Out of Stock" : addedId === p.id ? "Added ✓" : "Add to Cart"}
                 </button>
               </div>
             ))}
           </div>
         )}
 
-        <section id="cart" className="mt-10 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-bold">Shopping Cart ({totalItems})</h2>
+        <section id="cart" className="mt-10 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="mb-4 font-[family-name:var(--font-display)] text-xl font-bold">
+            Shopping Cart ({totalItems})
+          </h2>
           {cart.length === 0 ? (
-            <p className="text-sm text-zinc-500">Your cart is empty. Add items above to checkout.</p>
+            <p className="text-sm text-stone-500">Your cart is empty. Tap any item above to add it.</p>
           ) : (
             <>
-              <ul className="divide-y divide-zinc-100">
+              <ul className="divide-y divide-stone-100">
                 {cart.map((item) => (
-                  <li key={item.product.id} className="flex items-center justify-between py-3 text-sm">
+                  <li key={item.product.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                     <div>
-                      <span className="font-medium">{item.product.name}</span>
-                      <span className="ml-2 text-zinc-500">(${item.product.price} each)</span>
+                      <span className="font-semibold text-stone-900">{item.product.name}</span>
+                      <span className="ml-2 text-xs text-stone-500">(${item.product.price})</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => updateCartQty(item.product.id, -1)}
-                        className="h-7 w-7 rounded border border-zinc-300 hover:bg-zinc-100"
+                        className="h-7 w-7 rounded-lg border border-stone-300 hover:bg-stone-100"
                       >
                         -
                       </button>
-                      <span className="w-6 text-center font-medium">{item.quantity}</span>
+                      <span className="w-5 text-center font-semibold">{item.quantity}</span>
                       <button
                         onClick={() => updateCartQty(item.product.id, 1)}
-                        className="h-7 w-7 rounded border border-zinc-300 hover:bg-zinc-100"
+                        className="h-7 w-7 rounded-lg border border-stone-300 hover:bg-stone-100"
                       >
                         +
                       </button>
-                      <span className="w-16 text-right font-semibold">
+                      <span className="w-16 text-right font-bold">
                         ${(Number(item.product.price) * item.quantity).toFixed(2)}
                       </span>
                       <button
                         onClick={() => removeFromCart(item.product.id)}
-                        className="ml-2 text-xs text-red-600 hover:underline"
+                        className="ml-1 text-xs font-medium text-red-600 hover:underline"
                       >
                         Remove
                       </button>
@@ -325,12 +435,12 @@ export default function ShopPage() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-4">
-                <p className="text-base font-bold">Total: ${total.toFixed(2)}</p>
+              <div className="mt-4 flex items-center justify-between border-t border-stone-200 pt-4">
+                <p className="text-base font-bold sm:text-lg">Total: ${total.toFixed(2)}</p>
                 <button
                   onClick={checkout}
                   disabled={checkingOut}
-                  className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:bg-emerald-300"
+                  className="rounded-xl bg-amber-700 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-800 disabled:bg-amber-300"
                 >
                   {checkingOut ? "Placing Order..." : "Checkout"}
                 </button>

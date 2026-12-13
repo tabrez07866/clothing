@@ -4,7 +4,7 @@ from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db.models import Sum
-from .models import Category,Product, Order,Review,DashboardMenu
+from .models import Category,Product, Order,Review,DashboardMenu,ShopMeta
 
 signer = TimestampSigner()
 User = get_user_model()
@@ -82,6 +82,11 @@ class DashboardMenuType(DjangoObjectType):
             return qs
         return qs.filter(allowed_users=user)
 
+class ShopMetaType(DjangoObjectType):
+    class Meta:
+        model=ShopMeta
+        fields=("id","key","value","is_private","updated_at")
+
 
 # ====================================================================
 # QUERIES (Read-only: called when Next.js sends `{ products ... }`)
@@ -93,6 +98,11 @@ class Query(graphene.ObjectType):
     my_menus = graphene.List(DashboardMenuType)
     all_menus=graphene.List(DashboardMenuType)
     staff_users=graphene.List(UserType)
+    shop_meta = graphene.List(
+        ShopMetaType,
+        keys=graphene.List(graphene.String, required=False),
+        include_private=graphene.Boolean(required=False),
+    )
 
     products = graphene.List(
         ProductType,
@@ -105,6 +115,17 @@ class Query(graphene.ObjectType):
     product = graphene.Field(ProductType, id=graphene.ID(required=True))
 
     orders = graphene.List(OrderType)
+
+    def resolve_shop_meta(root,info,keys=None,include_private=False):
+        if include_private:
+            require_menu_access(info,"shop-meta")
+            qs= ShopMeta.objects.all()
+        else:
+            qs=ShopMeta.objects.filter(is_private=False)
+
+        if keys:
+            qs=qs.filter(key__in=keys)
+        return qs.order_by("key")
 
     def resolve_categories(root,info):
         return Category.objects.all()
@@ -174,6 +195,16 @@ class Query(graphene.ObjectType):
         if not user.is_superuser:
             raise Exception("Superuser required")
         return User.objects.filter(is_staff=True,is_superuser=False)
+
+    def resolve_shop_meta(root, info, keys=None, include_private=False):
+        if include_private:
+            require_menu_access(info, "shop-meta")
+            qs = ShopMeta.objects.all()
+        else:
+            qs = ShopMeta.objects.filter(is_private=False)
+        if keys:
+            qs = qs.filter(key__in=keys)
+        return qs.order_by("key")
 
 # ====================================================================
 # MUTATIONS (Write operations: Create / Update / Delete / Login)
@@ -350,6 +381,33 @@ class ToggleMenuAccess(graphene.Mutation):
             menu.allowed_users.add(target_user)
         return ToggleMenuAccess(ok=True)
 
+class SetShopMeta(graphene.Mutation):
+    class Arguments:
+        key=graphene.String(required=True)
+        value=graphene.JSONString(required=True)
+        is_private=graphene.Boolean(required=False)
+
+    meta = graphene.Field(ShopMetaType)
+
+    def mutate(root,info,key,value,is_private=False):
+        require_menu_access(info,"shop-meta")
+        meta,_=ShopMeta.objects.update_or_create(
+            key=key.strip(),
+            defaults={"value":value,"is_private":is_private},
+        )
+        return SetShopMeta(meta=meta)
+
+class DeleteShopMeta(graphene.Mutation):
+    class Arguments:
+        key = graphene.String(required=True)
+
+    ok = graphene.Boolean()
+
+    def mutate(root, info, key):
+        require_menu_access(info, "shop-meta")
+        ShopMeta.objects.filter(key=key).delete()
+        return DeleteShopMeta(ok=True)
+
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
     login = Login.Field()
@@ -362,6 +420,8 @@ class Mutation(graphene.ObjectType):
     cancel_order = CancelOrder.Field()
     add_review = AddReview.Field()
     toggle_menu_access=ToggleMenuAccess.Field()
+    set_shop_meta = SetShopMeta.Field()
+    delete_shop_meta = DeleteShopMeta.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)

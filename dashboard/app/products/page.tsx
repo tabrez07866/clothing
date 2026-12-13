@@ -113,7 +113,7 @@ function ProductsContent() {
       render: (p) => (
         <div className="flex items-center gap-3">
           {p.imageUrl ? (
-            <img src={p.imageUrl} alt={p.name} className="h-10 w-10 rounded-lg object-cover border border-zinc-200" />
+            <img src={p.imageUrl} alt={p.name} className="h-12 w-12 rounded-lg border border-zinc-200 bg-zinc-50 object-contain" />
           ) : (
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-xs text-zinc-400">
               N/A

@@ -86,7 +86,7 @@ export default function MediaPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
             {uploadedImages.map((url) => (
               <div key={url} className="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                <img src={url} alt="Uploaded" className="mb-3 h-40 w-full rounded-lg bg-white object-cover" />
+                <img src={url} alt="Uploaded" className="mb-3 aspect-square w-full rounded-lg bg-white object-contain" />
                 <input
                   readOnly
                   value={url}

@@ -65,3 +65,12 @@ class DashboardMenu(models.Model):
         return f"{self.parent.label} -> {self.label}" if self.parent else self.label
 
 
+class ShopMeta(models.Model):
+    key=models.CharField(max_length=100,unique=True)
+    value=models.JSONField(default=dict,blank=True)
+    is_private=models.BooleanField(default=False)
+    updated_at=models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.key} ({'private' if self.is_private else 'public'})"
+

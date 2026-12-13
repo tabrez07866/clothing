@@ -87,7 +87,7 @@ function ProductDetail() {
                 <img
                     src={product.imageUrl}
                     alt={product.name}
-                    className="my-4 h-64 w-full rounded-xl object-cover"
+                    className="my-4 aspect-square w-full max-w-md rounded-xl bg-zinc-100 object-contain"
                 />
             )}
             <h1 className="mt-2 text-2xl font-bold">{product.name}</h1>
