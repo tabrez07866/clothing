@@ -74,7 +74,17 @@ function ProductDetail() {
         setProduct(data.product);
     }
 
-    if (loading) return <p style={{ margin: 40, fontFamily: "sans-serif" }}>Loading product...</p>;
+    if (loading) {
+        return (
+            <main className="mx-auto max-w-2xl animate-pulse px-6 py-10">
+                <div className="h-4 w-28 rounded bg-stone-200" />
+                <div className="my-4 aspect-square w-full max-w-md rounded-xl bg-stone-200" />
+                <div className="h-7 w-1/2 rounded bg-stone-200" />
+                <div className="mt-2 h-4 w-24 rounded bg-stone-200" />
+                <div className="mt-2 h-6 w-20 rounded bg-stone-200" />
+            </main>
+        );
+    }
     if (error) return <p style={{ margin: 40, color: "red", fontFamily: "sans-serif" }}>Error: {error}</p>;
     if (!product) return <p style={{ margin: 40, fontFamily: "sans-serif" }}>Product not found.</p>;
 

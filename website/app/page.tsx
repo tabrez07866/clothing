@@ -197,6 +197,9 @@ export default function ShopPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
+        {loading && totalSlides === 0 && (
+          <div className="mb-6 h-44 w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:h-64" />
+        )}
         {totalSlides > 0 && (
           <section className="relative mb-6 overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8">
             {desktopSlides.length > 0 && (
@@ -331,11 +334,31 @@ export default function ShopPage() {
           ))}
         </div>
 
-        {loading && <p className="mb-4 text-sm text-stone-500">Loading collection...</p>}
         {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
         {status && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">{status}</p>}
 
-        {!loading && products.length === 0 ? (
+        {loading ? (
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="animate-pulse rounded-2xl border border-stone-200/80 bg-white p-3 sm:p-4"
+              >
+                <div className="mb-3 aspect-square w-full rounded-xl bg-stone-200/80" />
+                <div className="mb-2 flex gap-1.5">
+                  <div className="h-4 w-14 rounded-full bg-stone-200/80" />
+                  <div className="h-4 w-8 rounded-full bg-stone-200/80" />
+                </div>
+                <div className="h-5 w-3/4 rounded bg-stone-200/80" />
+                <div className="mt-2 flex items-center justify-between">
+                  <div className="h-6 w-16 rounded bg-stone-200/80" />
+                  <div className="h-4 w-12 rounded bg-stone-200/80" />
+                </div>
+                <div className="mt-3 h-9 w-full rounded-xl bg-stone-200/80 sm:mt-4 sm:h-10" />
+              </div>
+            ))}
+          </div>
+        ) : products.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
             No matching clothes found.
           </p>
