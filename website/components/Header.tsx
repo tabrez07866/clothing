@@ -43,11 +43,11 @@ function HeaderContent() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-base font-bold text-amber-200 shadow-xs transition group-hover:bg-amber-800">
               H
             </span>
-            <div className="leading-none">
+            <div className="hidden leading-none sm:block">
               <span className="block font-[family-name:var(--font-display)] text-lg font-bold tracking-[0.12em] text-stone-900 sm:text-xl">
                 HAUTECLOTH
               </span>
-              <span className="hidden text-[9px] font-semibold tracking-[0.25em] text-stone-500 uppercase sm:block">
+              <span className="block text-[9px] font-semibold tracking-[0.25em] text-stone-500 uppercase">
                 Atelier & Apparel
               </span>
             </div>
@@ -115,7 +115,7 @@ function HeaderContent() {
             ) : (
               <Link
                 href="/login"
-                className="rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-800 transition hover:border-stone-900 sm:px-4 sm:text-sm"
+                className="whitespace-nowrap rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-800 transition hover:border-stone-900 sm:px-4 sm:text-sm"
               >
                 Sign In
               </Link>
