@@ -34,6 +34,9 @@ function ProductsContent() {
   const [varSize, setVarSize] = useState("M")
   const [varColor, setVarColor] = useState("")
   const [varMsg, setVarMsg] = useState("")
+  const [bulkJson, setBulkJson] = useState("");
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [importing, setImporting] = useState(false);
 
   async function loadProducts() {
     const data = await adminGraphql<{ products: Product[]; categories: Category[] }>(`{
@@ -137,6 +140,67 @@ function ProductsContent() {
     setVarColor("");
     setVarMsg("Variant added!");
     loadProducts();
+  }
+
+  async function handleBulkImport(e: React.FormEvent) {
+    e.preventDefault();
+    setBulkStatus("");
+    try {
+      setImporting(true);
+      const items = JSON.parse(bulkJson);
+      if (!Array.isArray(items)) throw new Error("JSON must be an array [...]");
+
+      let createdCount = 0;
+      for (const item of items) {
+        const matchedCat = categories.find(
+          (c) => c.name.toLowerCase() === String(item.category || "").toLowerCase()
+        );
+        const prodRes = await adminGraphql<{ createProduct: { product: { id: string } } }>(
+          `mutation ($name: String!, $price: Float!, $size: String, $stock: Int, $categoryId: ID, $imageUrl: String) {
+            createProduct(name: $name, price: $price, size: $size, stock: $stock, categoryId: $categoryId, imageUrl: $imageUrl) {
+              product { id }
+            }
+          }`,
+          {
+            name: item.name,
+            price: Number(item.price),
+            size: item.size || "M",
+            stock: Number(item.stock ?? 10),
+            categoryId: matchedCat?.id || null,
+            imageUrl: item.imageUrl || "",
+          }
+        );
+
+        const newProductId = prodRes.createProduct.product.id;
+        if (Array.isArray(item.variants)) {
+          for (const v of item.variants) {
+            await adminGraphql(
+              `mutation ($productId: ID!, $sku: String!, $price: Float!, $stock: Int, $attributes: JSONString!) {
+                createVariant(productId: $productId, sku: $sku, price: $price, stock: $stock, attributes: $attributes) {
+                  variant { id }
+                }
+              }`,
+              {
+                productId: newProductId,
+                sku: v.sku,
+                price: Number(v.price ?? item.price),
+                stock: Number(v.stock ?? 10),
+                attributes: JSON.stringify(v.attributes || {}),
+              }
+            );
+          }
+        }
+        createdCount++;
+      }
+
+      setBulkJson("");
+      setBulkStatus(`Imported ${createdCount} products and their variants!`);
+      loadProducts();
+    } catch (err) {
+      setBulkStatus(err instanceof Error ? err.message : "Bulk import failed");
+    } finally {
+      setImporting(false);
+    }
   }
 
   const productColumns: Column<Product>[] = [
@@ -375,6 +439,31 @@ function ProductsContent() {
           </button>
         </form>
         {varMsg && <p className="mt-3 text-sm font-medium text-emerald-600">{varMsg}</p>}
+      </section>
+
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <h2 className="mb-2 text-lg font-bold">Bulk Import Products & Variants (JSON)</h2>
+        <p className="mb-3 text-xs text-zinc-500">
+          Paste a JSON array of products (with optional <code>variants</code>) to create everything in one click.
+        </p>
+        <form onSubmit={handleBulkImport} className="space-y-3">
+          <textarea
+            rows={6}
+            placeholder='[{"name":"Hoodie","price":45,"size":"M","stock":10,"imageUrl":"https://...","variants":[{"sku":"HD-M","price":45,"stock":5,"attributes":{"Size":"M","Color":"Black"}}]}]'
+            value={bulkJson}
+            onChange={(e) => setBulkJson(e.target.value)}
+            required
+            className="w-full rounded-lg border border-zinc-300 p-3 font-mono text-xs outline-none focus:border-blue-600"
+          />
+          <button
+            type="submit"
+            disabled={importing}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:bg-emerald-300"
+          >
+            {importing ? "Importing..." : "Import All"}
+          </button>
+        </form>
+        {bulkStatus && <p className="mt-3 text-sm font-medium text-emerald-700">{bulkStatus}</p>}
       </section>
 
     </main>

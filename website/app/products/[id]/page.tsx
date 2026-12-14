@@ -35,6 +35,11 @@ function ProductDetail() {
     const [authorName, setAuthorName] = useState("");
     const [rating, setRating] = useState("5");
     const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
+    const [imgIndex, setImgIndex] = useState(0);
+    const [qty, setQty] = useState(1);
+    const [customerName, setCustomerName] = useState("");
+    const [orderMsg, setOrderMsg] = useState("");
+    const [buying, setBuying] = useState(false);
 
     useEffect(() => {
         async function fetchProduct() {
@@ -89,6 +94,29 @@ function ProductDetail() {
         setProduct(data.product);
     }
 
+    async function buyNow() {
+        if (!product) return;
+        try {
+            setBuying(true);
+            setOrderMsg("");
+            for (let i = 0; i < qty; i++) {
+                await graphqlRequest(
+                    `mutation ($productId: ID!, $customerName: String) {
+                        createOrder(productId: $productId, customerName: $customerName) {
+                            order { id }
+                        }
+                    }`,
+                    { productId: product.id, customerName: customerName.trim() || "Guest" }
+                );
+            }
+            setOrderMsg(`Order placed for ${qty} × ${product.name}!`);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not place order");
+        } finally {
+            setBuying(false);
+        }
+    }
+
     if (loading) {
         return (
             <main className="mx-auto max-w-2xl animate-pulse px-6 py-10">
@@ -106,60 +134,207 @@ function ProductDetail() {
     const displayPrice = selectedVariant ? selectedVariant.price : product.price;
     const displayStock = selectedVariant ? selectedVariant.stock : product.stock;
 
+    // Collect main image + any extra images stored inside variant.attributes.images (array)
+    const variantAttrs = selectedVariant
+        ? typeof selectedVariant.attributes === "string"
+            ? JSON.parse(selectedVariant.attributes)
+            : selectedVariant.attributes
+        : {};
+    const galleryImages: string[] = [
+        ...(product.imageUrl ? [product.imageUrl] : []),
+        ...(Array.isArray(variantAttrs?.images) ? variantAttrs.images : []),
+    ];
+    const activeImage = galleryImages[imgIndex] || galleryImages[0] || "";
+
+    const reviewCount = product.reviews?.length || 0;
+    const avgRating = reviewCount
+        ? (product.reviews!.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1)
+        : "5.0";
+
     return (
-        <main className="mx-auto max-w-2xl px-6 py-10 font-sans">
-            <Link href="/" className="text-sm text-zinc-600 hover:underline">
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+            <Link href="/" className="inline-block text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline">
                 ← Back to Store
             </Link>
-            {product.imageUrl && (
-                <img
-                    src={product.imageUrl}
-                    alt={product.name}
-                    className="my-4 aspect-square w-full max-w-md rounded-xl bg-zinc-100 object-contain"
-                />
-            )}
-            <h1 className="mt-2 text-2xl font-bold">{product.name}</h1>
-            {product.category && <p className="text-sm text-blue-600">Category: {product.category.name}</p>}
-            <p className="mt-1 text-sm text-zinc-600">Size: {product.size}</p>
-            <p className="mt-1 text-xl font-bold">${displayPrice}</p>
-            <p className="mt-1 text-sm text-zinc-600">
-                Available Stock: {displayStock}
-                {selectedVariant && (
-                    <span className="ml-2 text-xs text-zinc-400">(SKU: {selectedVariant.sku})</span>
-                )}
-            </p>
 
-            {product.variants && product.variants.length > 0 && (
-                <div className="mt-4">
-                    <p className="mb-2 text-xs font-semibold uppercase text-zinc-500">Select Option</p>
-                    <div className="flex flex-wrap gap-2">
-                        {product.variants.map((v) => {
-                            const attrs =
-                                typeof v.attributes === "string"
-                                    ? JSON.parse(v.attributes)
-                                    : v.attributes;
-                            const label = Object.values(attrs).join(" / ") || v.sku;
-                            const active = selectedVariant?.id === v.id;
-                            return (
+            <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
+                {/* LEFT: 1:1 Image Gallery + Thumbnails */}
+                <div>
+                    <div className="relative overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                        {activeImage ? (
+                            <img
+                                src={activeImage}
+                                alt={product.name}
+                                className="aspect-square w-full object-contain"
+                            />
+                        ) : (
+                            <div className="flex aspect-square w-full items-center justify-center bg-stone-100 text-sm text-stone-400">
+                                No Image
+                            </div>
+                        )}
+                        {galleryImages.length > 1 && (
+                            <>
                                 <button
-                                    key={v.id}
                                     type="button"
-                                    onClick={() => setSelectedVariant(v)}
-                                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
-                                        active
-                                            ? "border-stone-900 bg-stone-900 text-white"
-                                            : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+                                    onClick={() => setImgIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length)}
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 px-3 py-1.5 text-lg shadow hover:bg-white"
+                                >
+                                    ‹
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setImgIndex((prev) => (prev + 1) % galleryImages.length)}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 px-3 py-1.5 text-lg shadow hover:bg-white"
+                                >
+                                    ›
+                                </button>
+                            </>
+                        )}
+                    </div>
+
+                    {galleryImages.length > 1 && (
+                        <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
+                            {galleryImages.map((img, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => setImgIndex(idx)}
+                                    className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition ${
+                                        idx === imgIndex ? "border-stone-900" : "border-stone-200 opacity-70 hover:opacity-100"
                                     }`}
                                 >
-                                    {label}
+                                    <img src={img} alt="" className="h-full w-full object-contain" />
                                 </button>
-                            );
-                        })}
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {/* RIGHT: Product Info & Actions */}
+                <div className="flex flex-col">
+                    <div className="flex items-start justify-between gap-4">
+                        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900 sm:text-3xl">
+                            {product.name}
+                        </h1>
+                        {product.category && (
+                            <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                                {product.category.name}
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2 text-sm text-stone-600">
+                        <span className="text-amber-500">★</span>
+                        <span className="font-semibold text-stone-900">{avgRating}</span>
+                        <span>|</span>
+                        <a href="#reviews" className="hover:underline">
+                            {reviewCount} {reviewCount === 1 ? "Review" : "Reviews"}
+                        </a>
+                    </div>
+
+                    <div className="mt-4 space-y-1 text-sm text-stone-600">
+                        <p>Default Size: <strong className="text-stone-900">{product.size}</strong></p>
+                        <p>
+                            Availability:{" "}
+                            <strong className={displayStock > 0 ? "text-emerald-700" : "text-red-600"}>
+                                {displayStock > 0 ? `${displayStock} in stock` : "Out of stock"}
+                            </strong>
+                            {selectedVariant && (
+                                <span className="ml-2 text-xs text-stone-400">(SKU: {selectedVariant.sku})</span>
+                            )}
+                        </p>
+                    </div>
+
+                    <p className="mt-4 text-3xl font-bold text-stone-900">${displayPrice}</p>
+
+                    {product.variants && product.variants.length > 0 && (
+                        <div className="mt-5 border-t border-stone-200 pt-4">
+                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                                Select Option
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {product.variants.map((v) => {
+                                    const attrs =
+                                        typeof v.attributes === "string"
+                                            ? JSON.parse(v.attributes)
+                                            : v.attributes;
+                                    const label = Object.entries(attrs)
+                                        .filter(([k]) => k !== "images")
+                                        .map(([, val]) => val)
+                                        .join(" / ") || v.sku;
+                                    const active = selectedVariant?.id === v.id;
+                                    return (
+                                        <button
+                                            key={v.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedVariant(v);
+                                                setImgIndex(0);
+                                            }}
+                                            className={`rounded-xl border px-3.5 py-2 text-sm font-medium transition ${
+                                                active
+                                                    ? "border-stone-900 bg-stone-900 text-white"
+                                                    : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="mt-5 border-t border-stone-200 pt-5 space-y-4">
+                        <div className="flex flex-wrap items-center gap-4">
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium text-stone-700">Qty:</span>
+                                <div className="flex items-center rounded-lg border border-stone-300 bg-white">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQty((q) => Math.max(1, q - 1))}
+                                        className="px-3 py-1 text-sm font-semibold hover:bg-stone-100"
+                                    >
+                                        -
+                                    </button>
+                                    <span className="w-8 text-center text-sm font-semibold">{qty}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setQty((q) => Math.min(Math.max(1, displayStock), q + 1))}
+                                        className="px-3 py-1 text-sm font-semibold hover:bg-stone-100"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                            </div>
+
+                            <input
+                                placeholder="Your name for order"
+                                value={customerName}
+                                onChange={(e) => setCustomerName(e.target.value)}
+                                className="flex-1 min-w-[160px] rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-900"
+                            />
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={buyNow}
+                            disabled={buying || displayStock <= 0}
+                            className="w-full rounded-xl bg-stone-900 py-3 text-sm font-semibold tracking-wide text-white uppercase transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300"
+                        >
+                            {displayStock <= 0 ? "Out of Stock" : buying ? "Placing Order..." : "Buy It Now"}
+                        </button>
+
+                        {orderMsg && (
+                            <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">
+                                {orderMsg}
+                            </p>
+                        )}
                     </div>
                 </div>
-            )}
+            </div>
 
-            <section className="mt-8 border-t border-zinc-200 pt-6">
+            <section id="reviews" className="mt-12 border-t border-stone-200 pt-8">
                 <h2 className="mb-4 text-lg font-bold">
                     Reviews ({product.reviews?.length || 0})
                 </h2>

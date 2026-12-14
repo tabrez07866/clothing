@@ -160,42 +160,7 @@ export default function ShopPage() {
   const total = cart.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
-      <div className="bg-stone-900 px-4 py-1.5 text-center text-[11px] font-medium tracking-wider text-stone-200 uppercase">
-        New Season Drop · Free Express Shipping Available
-      </div>
-
-      <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-[#FAF8F5]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-sm font-bold text-amber-200">
-              H
-            </span>
-            <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-wide sm:text-xl">
-              HAUTECLOTH
-            </span>
-          </Link>
-
-          <nav className="flex items-center gap-3 text-xs font-medium text-stone-600 sm:gap-6 sm:text-sm">
-            <Link href="/" className="hidden text-stone-900 sm:inline-block">
-              Shop
-            </Link>
-            <Link href="/orders" className="rounded-full px-2.5 py-1 transition hover:bg-stone-200/60 hover:text-stone-900">
-              Orders
-            </Link>
-            <a
-              href="#cart"
-              className="flex items-center gap-2 rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-amber-800 sm:px-4 sm:text-sm"
-            >
-              <span>Cart</span>
-              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-stone-900">
-                {totalItems}
-              </span>
-            </a>
-          </nav>
-        </div>
-      </header>
-
+    <div className="bg-[#FAF8F5] text-stone-900">
       <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
         {loading && totalSlides === 0 && (
           <div className="mb-6 h-44 w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:h-64" />
