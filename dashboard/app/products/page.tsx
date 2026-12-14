@@ -27,6 +27,13 @@ function ProductsContent() {
   const [uploading, setUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState("");
+  const [varProductId, setVarProductId] = useState("")
+  const [sku, setSku] = useState("")
+  const [varPrice, setVarPrice] = useState("")
+  const [varStock, setVarStock] = useState("10")
+  const [varSize, setVarSize] = useState("M")
+  const [varColor, setVarColor] = useState("")
+  const [varMsg, setVarMsg] = useState("")
 
   async function loadProducts() {
     const data = await adminGraphql<{ products: Product[]; categories: Category[] }>(`{
@@ -104,6 +111,31 @@ function ProductsContent() {
 
   async function deleteProduct(id: string) {
     await adminGraphql(`mutation ($id: ID!) { deleteProduct(id: $id) { ok } }`, { id });
+    loadProducts();
+  }
+
+  async function addVariant(e: React.FormEvent) {
+    e.preventDefault();
+    setVarMsg("");
+    await adminGraphql(
+      `mutation ($productId: ID!, $sku: String!, $price: Float!, $stock: Int, $attributes: JSONString!) {
+        createVariant(productId: $productId, sku: $sku, price: $price, stock: $stock, attributes: $attributes) {
+          variant { id sku }
+        }
+      }`,
+      {
+        productId: varProductId,
+        sku: sku.trim(),
+        price: parseFloat(varPrice),
+        stock: parseInt(varStock, 10) || 10,
+        // Convert simple inputs into a JSON string for GraphQL's JSONString!
+        attributes: JSON.stringify({ Size: varSize, Color: varColor.trim() || "Default" }),
+      }
+    );
+    setSku("");
+    setVarPrice("");
+    setVarColor("");
+    setVarMsg("Variant added!");
     loadProducts();
   }
 
@@ -279,6 +311,72 @@ function ProductsContent() {
           emptyMessage="No products yet. Add your first product above."
         />
       </section>
+
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <h2 className="mb-4 text-lg font-bold">Add Product Variant</h2>
+        <form onSubmit={addVariant} className="flex flex-wrap gap-3">
+          <select
+            value={varProductId}
+            onChange={(e) => setVarProductId(e.target.value)}
+            required
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          >
+            <option value="">Select Product...</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+          <input
+            placeholder="SKU (e.g. HOODIE-BLK-M)"
+            value={sku}
+            onChange={(e) => setSku(e.target.value)}
+            required
+            className="w-44 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <input
+            placeholder="Price ($)"
+            type="number"
+            step="0.01"
+            value={varPrice}
+            onChange={(e) => setVarPrice(e.target.value)}
+            required
+            className="w-24 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <input
+            placeholder="Stock"
+            type="number"
+            value={varStock}
+            onChange={(e) => setVarStock(e.target.value)}
+            required
+            className="w-20 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <select
+            value={varSize}
+            onChange={(e) => setVarSize(e.target.value)}
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          >
+            <option value="S">S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+            <option value="XL">XL</option>
+          </select>
+          <input
+            placeholder="Color (e.g. Black)"
+            value={varColor}
+            onChange={(e) => setVarColor(e.target.value)}
+            required
+            className="w-32 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+          >
+            Add Variant
+          </button>
+        </form>
+        {varMsg && <p className="mt-3 text-sm font-medium text-emerald-600">{varMsg}</p>}
+      </section>
+
     </main>
   );
 }
