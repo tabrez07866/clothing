@@ -24,6 +24,10 @@ class Product(models.Model):
         blank=True,
         related_name="products",
     )
+     # Link Product -> ProductType (e.g. Classic Hoodie -> Apparel)
+    product_type = models.ForeignKey(
+        "ProductType", on_delete=models.SET_NULL, null=True, blank=True, related_name="products"
+    )
 
     def __str__(self):
         return self.name
@@ -73,4 +77,38 @@ class ShopMeta(models.Model):
 
     def __str__(self):
         return f"{self.key} ({'private' if self.is_private else 'public'})"
+
+# 1. ATTRIBUTE = What properties exist? 
+# (e.g. "Size", "Color", "Fabric")
+class Attribute(models.Model):
+    name=models.CharField(max_length=80,unique=True)
+
+    def __str__(self):
+        return self.name
+
+
+# 2. PRODUCT TYPE = Template for a kind of product 
+# (e.g. "Apparel" needs Size + Color; "Shoes" needs UK Size)
+
+class ProductType(models.Model):
+    name = models.CharField(max_length=80,unique=True)
+    # ManyToMany because "Size" can belong to BOTH "Apparel" and "Shoes"
+    attributes = models.ManyToManyField(Attribute, blank=True, related_name="product_types")
+
+    def __str__(self):
+        return self.name
+
+# 4. PRODUCT VARIANT = Each buyable version of that Product 
+# (its own SKU, price, stock, and options)
+class ProductVariant(models.Model):
+        # ForeignKey -> Product: if Classic Hoodie is deleted, delete all its variants too (CASCADE)
+        # related_name="variants" lets us do `hoodie.variants.all()` in Python & GraphQL!
+        product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="variants")
+        sku = models.CharField(max_length=60, unique=True)
+        price = models.DecimalField(max_digits=8, decimal_places=2)
+        stock = models.PositiveIntegerField(default=10)
+        attributes = models.JSONField(default=dict, blank=True)
+
+        def __str__(self):
+            return f"{self.product.name} ({self.sku})"
 

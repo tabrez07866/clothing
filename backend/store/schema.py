@@ -4,7 +4,17 @@ from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db.models import Sum
-from .models import Category,Product, Order,Review,DashboardMenu,ShopMeta
+from .models import (
+    Category,
+    Product,
+    Order,
+    Review,
+    DashboardMenu,
+    ShopMeta,
+    Attribute,
+    ProductType as ProductTypeModel,
+    ProductVariant,
+)
 
 signer = TimestampSigner()
 User = get_user_model()
@@ -39,7 +49,7 @@ def require_menu_access(info, menu_key):
 class ProductType(DjangoObjectType):
     class Meta:
         model = Product
-        fields = ("id", "name", "price", "size", "stock","image_url","category", "reviews")
+        fields = ("id", "name", "price", "size", "stock","image_url","category", "reviews","product_type","variants")
 
 
 class OrderType(DjangoObjectType):
@@ -86,6 +96,24 @@ class ShopMetaType(DjangoObjectType):
     class Meta:
         model=ShopMeta
         fields=("id","key","value","is_private","updated_at")
+
+# 2. Define GraphQL Types so Django rows can be converted to JSON
+class AttributeType(DjangoObjectType):
+    class Meta:
+        model=Attribute
+        fields = ("id","name")
+
+# Named `ProductTypeNode` because `ProductType` is already used by Django's Product model!
+
+class ProductTypeNode(DjangoObjectType):
+    class Meta:
+        model = ProductTypeModel
+        fields = ("id", "name", "attributes")
+
+class ProductVariantType(DjangoObjectType):
+    class Meta:
+        model = ProductVariant 
+        fields = ("id","sku","price","stock","attributes")
 
 
 # ====================================================================
@@ -408,6 +436,27 @@ class DeleteShopMeta(graphene.Mutation):
         ShopMeta.objects.filter(key=key).delete()
         return DeleteShopMeta(ok=True)
 
+class CreateVariant(graphene.Mutation):
+    class Arguments:
+        product_id = graphene.ID(required=True)       # Which Product? (e.g. Classic Hoodie's ID)
+        sku = graphene.String(required=True)          # e.g. "HOODIE-BLK-M"
+        price = graphene.Float(required=True)         # e.g. 45.00
+        stock = graphene.Int(required=False)          # e.g. 10
+        attributes = graphene.JSONString(required=True) # e.g. '{"Size": "M", "Color": "Black"}'
+
+    variant = graphene.Field(ProductVariantType)
+
+    def mutate(root, info, product_id, sku, price, attributes, stock=10):
+        require_menu_access(info, "products")         # Only admins with "products" permission
+        variant = ProductVariant.objects.create(
+            product_id=product_id,
+            sku=sku,
+            price=Decimal(str(price)),                # Convert float -> Decimal for DecimalField
+            stock=stock,
+            attributes=attributes,
+        )
+        return CreateVariant(variant=variant)
+
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
     login = Login.Field()
@@ -422,6 +471,7 @@ class Mutation(graphene.ObjectType):
     toggle_menu_access=ToggleMenuAccess.Field()
     set_shop_meta = SetShopMeta.Field()
     delete_shop_meta = DeleteShopMeta.Field()
+    create_variant = CreateVariant.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)

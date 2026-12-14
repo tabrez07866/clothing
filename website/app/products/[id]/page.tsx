@@ -6,6 +6,14 @@ import { graphqlRequest } from "@/lib/graphql";
 
 type Review = { id: string; authorName: string; rating: number; comment: string };
 
+type Variant = {
+    id: string;
+    sku: string;
+    price: string;
+    stock: number;
+    attributes: string; //JSONString from graphql
+};
+
 type Product = {
     id: string;
     name: string;
@@ -15,6 +23,7 @@ type Product = {
     imageUrl: string;
     category?: { name: string } | null;
     reviews?: Review[];
+    variants?: Variant[];
 };
 
 function ProductDetail() {
@@ -25,6 +34,7 @@ function ProductDetail() {
     const [comment, setComment] = useState("");
     const [authorName, setAuthorName] = useState("");
     const [rating, setRating] = useState("5");
+    const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
 
     useEffect(() => {
         async function fetchProduct() {
@@ -34,13 +44,17 @@ function ProductDetail() {
                 const data = await graphqlRequest<{ product: Product }>(
                     `query ($id: ID!) { 
                         product(id: $id) { 
-                           id name price size stock imageUrl category { name }
-                           reviews { id authorName rating comment} 
+                            id name price size stock imageUrl category { name }
+                            reviews { id authorName rating comment} 
+                            variants {id sku price stock attributes}
                            } 
                         }`,
                     { id }
                 );
                 setProduct(data.product);
+                if (data.product?.variants?.length) {
+                    setSelectedVariant(data.product.variants[0]);
+                }
             } catch (err) {
                 setError(err instanceof Error ? err.message : "Failed to load product");
             } finally {
@@ -67,6 +81,7 @@ function ProductDetail() {
         product(id: $id) {
             id name price size stock imageUrl category { name }
             reviews { id authorName rating comment }
+            variants { id sku price stock attributes }
         }
         }`,
             { id }
@@ -88,6 +103,9 @@ function ProductDetail() {
     if (error) return <p style={{ margin: 40, color: "red", fontFamily: "sans-serif" }}>Error: {error}</p>;
     if (!product) return <p style={{ margin: 40, fontFamily: "sans-serif" }}>Product not found.</p>;
 
+    const displayPrice = selectedVariant ? selectedVariant.price : product.price;
+    const displayStock = selectedVariant ? selectedVariant.stock : product.stock;
+
     return (
         <main className="mx-auto max-w-2xl px-6 py-10 font-sans">
             <Link href="/" className="text-sm text-zinc-600 hover:underline">
@@ -103,8 +121,43 @@ function ProductDetail() {
             <h1 className="mt-2 text-2xl font-bold">{product.name}</h1>
             {product.category && <p className="text-sm text-blue-600">Category: {product.category.name}</p>}
             <p className="mt-1 text-sm text-zinc-600">Size: {product.size}</p>
-            <p className="mt-1 text-xl font-bold">${product.price}</p>
-            <p className="mt-1 text-sm text-zinc-600">Available Stock: {product.stock}</p>
+            <p className="mt-1 text-xl font-bold">${displayPrice}</p>
+            <p className="mt-1 text-sm text-zinc-600">
+                Available Stock: {displayStock}
+                {selectedVariant && (
+                    <span className="ml-2 text-xs text-zinc-400">(SKU: {selectedVariant.sku})</span>
+                )}
+            </p>
+
+            {product.variants && product.variants.length > 0 && (
+                <div className="mt-4">
+                    <p className="mb-2 text-xs font-semibold uppercase text-zinc-500">Select Option</p>
+                    <div className="flex flex-wrap gap-2">
+                        {product.variants.map((v) => {
+                            const attrs =
+                                typeof v.attributes === "string"
+                                    ? JSON.parse(v.attributes)
+                                    : v.attributes;
+                            const label = Object.values(attrs).join(" / ") || v.sku;
+                            const active = selectedVariant?.id === v.id;
+                            return (
+                                <button
+                                    key={v.id}
+                                    type="button"
+                                    onClick={() => setSelectedVariant(v)}
+                                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+                                        active
+                                            ? "border-stone-900 bg-stone-900 text-white"
+                                            : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+                                    }`}
+                                >
+                                    {label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
 
             <section className="mt-8 border-t border-zinc-200 pt-6">
                 <h2 className="mb-4 text-lg font-bold">
