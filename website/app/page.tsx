@@ -1,5 +1,6 @@
 "use client";
 import { graphqlRequest } from "@/lib/graphql";
+import { useCart } from "@/context/CartContext";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -12,17 +13,15 @@ type Product = {
   imageUrl: string;
   category?: { name: string } | null;
 };
-type CartItem = { product: Product; quantity: number };
 
 const SIZES = ["", "S", "M", "L", "XL"];
 
 export default function ShopPage() {
+  const { addToCart: addItemToCart, openCart } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
-  const [cart, setCart] = useState<CartItem[]>([]);
   const [customerName, setCustomerName] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
-  const [checkingOut, setCheckingOut] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [sizeFilter, setSizeFilter] = useState("");
@@ -99,65 +98,25 @@ export default function ShopPage() {
     return () => clearInterval(timer);
   }, [totalSlides]);
 
+  useEffect(() => {
+    const reload = () => loadProducts();
+    window.addEventListener("products_refresh", reload);
+    return () => window.removeEventListener("products_refresh", reload);
+  }, []);
+
   function addToCart(product: Product) {
     setStatus("");
     setAddedId(product.id);
     setTimeout(() => setAddedId((curr) => (curr === product.id ? null : curr)), 900);
-    setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: Math.min(item.quantity + 1, product.stock) }
-            : item
-        );
-      }
-      return [...prev, { product, quantity: 1 }];
+    addItemToCart({
+      key: product.id,
+      productId: product.id,
+      name: product.name,
+      price: product.price,
+      stock: product.stock,
     });
+    openCart();
   }
-
-  function updateCartQty(productId: string, delta: number) {
-    setCart((prev) =>
-      prev
-        .map((item) =>
-          item.product.id === productId
-            ? { ...item, quantity: Math.min(item.quantity + delta, item.product.stock) }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    );
-  }
-
-  function removeFromCart(productId: string) {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
-  }
-
-  async function checkout() {
-    try {
-      setCheckingOut(true);
-      setError("");
-      for (const item of cart) {
-        for (let i = 0; i < item.quantity; i++) {
-          await graphqlRequest(
-            `mutation ($productId: ID!, $customerName: String) {
-              createOrder(productId: $productId, customerName: $customerName) { order { id } }
-            }`,
-            { productId: item.product.id, customerName: customerName || "Guest" }
-          );
-        }
-      }
-      setCart([]);
-      setStatus("Order placed successfully!");
-      loadProducts();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Checkout failed");
-    } finally {
-      setCheckingOut(false);
-    }
-  }
-
-  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const total = cart.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
 
   return (
     <div className="bg-[#FAF8F5] text-stone-900">
@@ -381,61 +340,6 @@ export default function ShopPage() {
           </div>
         )}
 
-        <section id="cart" className="mt-10 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="mb-4 font-[family-name:var(--font-display)] text-xl font-bold">
-            Shopping Cart ({totalItems})
-          </h2>
-          {cart.length === 0 ? (
-            <p className="text-sm text-stone-500">Your cart is empty. Tap any item above to add it.</p>
-          ) : (
-            <>
-              <ul className="divide-y divide-stone-100">
-                {cart.map((item) => (
-                  <li key={item.product.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                    <div>
-                      <span className="font-semibold text-stone-900">{item.product.name}</span>
-                      <span className="ml-2 text-xs text-stone-500">(${item.product.price})</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => updateCartQty(item.product.id, -1)}
-                        className="h-7 w-7 rounded-lg border border-stone-300 hover:bg-stone-100"
-                      >
-                        -
-                      </button>
-                      <span className="w-5 text-center font-semibold">{item.quantity}</span>
-                      <button
-                        onClick={() => updateCartQty(item.product.id, 1)}
-                        className="h-7 w-7 rounded-lg border border-stone-300 hover:bg-stone-100"
-                      >
-                        +
-                      </button>
-                      <span className="w-16 text-right font-bold">
-                        ${(Number(item.product.price) * item.quantity).toFixed(2)}
-                      </span>
-                      <button
-                        onClick={() => removeFromCart(item.product.id)}
-                        className="ml-1 text-xs font-medium text-red-600 hover:underline"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 flex items-center justify-between border-t border-stone-200 pt-4">
-                <p className="text-base font-bold sm:text-lg">Total: ${total.toFixed(2)}</p>
-                <button
-                  onClick={checkout}
-                  disabled={checkingOut}
-                  className="rounded-xl bg-amber-700 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-800 disabled:bg-amber-300"
-                >
-                  {checkingOut ? "Placing Order..." : "Checkout"}
-                </button>
-              </div>
-            </>
-          )}
-        </section>
       </main>
     </div>
   );

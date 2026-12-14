@@ -5,9 +5,15 @@ export async function graphqlRequest<T>(
     query: string,
     variables: Record<string, unknown> = {}
 ): Promise<T> {
+    const token =
+        typeof window !== "undefined" ? localStorage.getItem("customer_token") : null;
+
     const res = await fetch(GRAPHQL_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ query, variables }),
     });
 

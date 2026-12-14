@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
 
 type Order = {
@@ -15,23 +15,23 @@ export default function TrackOrdersPage() {
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
+    const [loggedInUser, setLoggedInUser] = useState<string | null>(null);
     const [error, setError] = useState("");
 
-    async function findOrders(e: React.FormEvent) {
-        e.preventDefault();
+    async function loadOrders(nameArg?: string) {
         try {
             setLoading(true);
             setError("");
             const data = await graphqlRequest<{ myOrders: Order[] }>(
-                `query ($customerName: String!) {
-          myOrders(customerName: $customerName) {
-            id
-            status
-            createdAt
-            product { name price }
-          }
-        }`,
-                { customerName: customerName.trim() }
+                `query ($customerName: String) {
+                  myOrders(customerName: $customerName) {
+                    id
+                    status
+                    createdAt
+                    product { name price }
+                  }
+                }`,
+                nameArg ? { customerName: nameArg } : {}
             );
             setOrders(data.myOrders);
             setSearched(true);
@@ -40,6 +40,20 @@ export default function TrackOrdersPage() {
         } finally {
             setLoading(false);
         }
+    }
+
+    useEffect(() => {
+        const token = localStorage.getItem("customer_token");
+        const username = localStorage.getItem("customer_username");
+        if (token && username) {
+            setLoggedInUser(username);
+            loadOrders();
+        }
+    }, []);
+
+    async function findOrders(e: React.FormEvent) {
+        e.preventDefault();
+        loadOrders(customerName.trim());
     }
 
     async function cancelOrder(orderId: string) {
@@ -82,24 +96,28 @@ export default function TrackOrdersPage() {
             <Link href="/" className="text-sm text-zinc-600 hover:underline">
                 ← Back to Store
             </Link>
-            <h1 className="mt-4 mb-6 text-2xl font-bold">Track Your Orders</h1>
+            <h1 className="mt-4 mb-6 text-2xl font-bold">
+                {loggedInUser ? `Orders for ${loggedInUser}` : "Track Your Orders"}
+            </h1>
 
-            <form onSubmit={findOrders} className="mb-6 flex gap-2">
-                <input
-                    placeholder="Enter your name (e.g. Guest)"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    required
-                    className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-                />
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-                >
-                    {loading ? "Searching..." : "Track Orders"}
-                </button>
-            </form>
+            {!loggedInUser && (
+                <form onSubmit={findOrders} className="mb-6 flex gap-2">
+                    <input
+                        placeholder="Enter your name (e.g. Guest)"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        required
+                        className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    />
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+                    >
+                        {loading ? "Searching..." : "Track Orders"}
+                    </button>
+                </form>
+            )}
 
             {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 

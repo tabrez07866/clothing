@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
+import { useCart } from "@/context/CartContext";
 
 type Review = { id: string; authorName: string; rating: number; comment: string };
 
@@ -40,6 +41,8 @@ function ProductDetail() {
     const [customerName, setCustomerName] = useState("");
     const [orderMsg, setOrderMsg] = useState("");
     const [buying, setBuying] = useState(false);
+    const [addedMsg, setAddedMsg] = useState(false);
+    const { addToCart, openCart } = useCart();
 
     useEffect(() => {
         async function fetchProduct() {
@@ -119,12 +122,32 @@ function ProductDetail() {
 
     if (loading) {
         return (
-            <main className="mx-auto max-w-2xl animate-pulse px-6 py-10">
+            <main className="mx-auto max-w-6xl animate-pulse px-4 py-6 sm:px-6 sm:py-10">
                 <div className="h-4 w-28 rounded bg-stone-200" />
-                <div className="my-4 aspect-square w-full max-w-md rounded-xl bg-stone-200" />
-                <div className="h-7 w-1/2 rounded bg-stone-200" />
-                <div className="mt-2 h-4 w-24 rounded bg-stone-200" />
-                <div className="mt-2 h-6 w-20 rounded bg-stone-200" />
+                <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
+                    <div>
+                        <div className="aspect-square w-full rounded-2xl bg-stone-200" />
+                        <div className="mt-3 flex gap-3">
+                            <div className="h-20 w-20 rounded-xl bg-stone-200" />
+                            <div className="h-20 w-20 rounded-xl bg-stone-200" />
+                            <div className="h-20 w-20 rounded-xl bg-stone-200" />
+                        </div>
+                    </div>
+                    <div className="space-y-4">
+                        <div className="h-8 w-2/3 rounded bg-stone-200" />
+                        <div className="h-4 w-32 rounded bg-stone-200" />
+                        <div className="h-4 w-44 rounded bg-stone-200" />
+                        <div className="h-9 w-24 rounded bg-stone-200" />
+                        <div className="flex gap-2 pt-4">
+                            <div className="h-10 w-24 rounded-xl bg-stone-200" />
+                            <div className="h-10 w-24 rounded-xl bg-stone-200" />
+                        </div>
+                        <div className="flex gap-3 pt-4">
+                            <div className="h-12 flex-1 rounded-xl bg-stone-200" />
+                            <div className="h-12 flex-1 rounded-xl bg-stone-200" />
+                        </div>
+                    </div>
+                </div>
             </main>
         );
     }
@@ -145,6 +168,31 @@ function ProductDetail() {
         ...(Array.isArray(variantAttrs?.images) ? variantAttrs.images : []),
     ];
     const activeImage = galleryImages[imgIndex] || galleryImages[0] || "";
+
+    const variantLabel = selectedVariant
+        ? Object.entries(variantAttrs)
+              .filter(([k]) => k !== "images")
+              .map(([, val]) => val)
+              .join(" / ") || selectedVariant.sku
+        : undefined;
+
+    function handleAddToCart() {
+        if (!product) return;
+        addToCart(
+            {
+                key: selectedVariant ? `${product.id}-${selectedVariant.id}` : product.id,
+                productId: product.id,
+                name: product.name,
+                price: displayPrice,
+                stock: displayStock,
+                variantLabel,
+            },
+            qty
+        );
+        setAddedMsg(true);
+        openCart();
+        setTimeout(() => setAddedMsg(false), 1200);
+    }
 
     const reviewCount = product.reviews?.length || 0;
     const avgRating = reviewCount
@@ -316,14 +364,26 @@ function ProductDetail() {
                             />
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={buyNow}
-                            disabled={buying || displayStock <= 0}
-                            className="w-full rounded-xl bg-stone-900 py-3 text-sm font-semibold tracking-wide text-white uppercase transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300"
-                        >
-                            {displayStock <= 0 ? "Out of Stock" : buying ? "Placing Order..." : "Buy It Now"}
-                        </button>
+                        <div className="flex gap-3">
+                            <button
+                                type="button"
+                                onClick={handleAddToCart}
+                                disabled={displayStock <= 0}
+                                className={`flex-1 rounded-xl py-3 text-sm font-semibold tracking-wide text-white uppercase transition disabled:cursor-not-allowed disabled:bg-stone-300 ${
+                                    addedMsg ? "bg-emerald-600" : "bg-stone-900 hover:bg-amber-800"
+                                }`}
+                            >
+                                {displayStock <= 0 ? "Out of Stock" : addedMsg ? "Added ✓" : "Add to Cart"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={buyNow}
+                                disabled={buying || displayStock <= 0}
+                                className="flex-1 rounded-xl border border-stone-900 bg-white py-3 text-sm font-semibold tracking-wide text-stone-900 uppercase transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                {buying ? "Placing Order..." : "Buy It Now"}
+                            </button>
+                        </div>
 
                         {orderMsg && (
                             <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">

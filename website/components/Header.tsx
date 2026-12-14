@@ -1,41 +1,192 @@
+"use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useCart } from "@/context/CartContext";
 
-export function Header() {
+function HeaderContent() {
+  const pathname = usePathname();
+  const { totalItems, openCart } = useCart();
+  const [username, setUsername] = useState<string | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    function syncUser() {
+      setUsername(localStorage.getItem("customer_username"));
+    }
+    syncUser();
+    window.addEventListener("customer_auth_change", syncUser);
+    return () => window.removeEventListener("customer_auth_change", syncUser);
+  }, []);
+
+  function handleLogout() {
+    localStorage.removeItem("customer_token");
+    localStorage.removeItem("customer_username");
+    setUserMenuOpen(false);
+    setMobileOpen(false);
+    window.dispatchEvent(new Event("customer_auth_change"));
+  }
+
+  const initial = username ? username.charAt(0).toUpperCase() : "";
+
   return (
     <>
-      <div className="bg-stone-900 px-4 py-1.5 text-center text-[11px] font-medium tracking-wider text-stone-200 uppercase">
-        New Season Drop · Free Express Shipping Available
+      <div className="bg-stone-900 px-4 py-1.5 text-center text-[10px] font-medium tracking-[0.2em] text-stone-200 uppercase sm:text-[11px]">
+        New Season Collection · Free Express Shipping
       </div>
-      <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-[#FAF8F5]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-sm font-bold text-amber-200">
+
+      <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#FAF8F5]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          {/* Brand */}
+          <Link href="/" className="group flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-base font-bold text-amber-200 shadow-xs transition group-hover:bg-amber-800">
               H
             </span>
-            <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-wide sm:text-xl">
-              HAUTECLOTH
-            </span>
+            <div className="leading-none">
+              <span className="block font-[family-name:var(--font-display)] text-lg font-bold tracking-[0.12em] text-stone-900 sm:text-xl">
+                HAUTECLOTH
+              </span>
+              <span className="hidden text-[9px] font-semibold tracking-[0.25em] text-stone-500 uppercase sm:block">
+                Atelier & Apparel
+              </span>
+            </div>
           </Link>
 
-          <nav className="flex items-center gap-3 text-xs font-medium text-stone-600 sm:gap-6 sm:text-sm">
-            <Link href="/" className="transition hover:text-stone-900">
+          {/* Desktop Navigation */}
+          <nav className="hidden items-center gap-7 text-sm font-medium text-stone-600 md:flex">
+            <Link
+              href="/"
+              className={`transition hover:text-stone-900 ${
+                pathname === "/" ? "font-semibold text-stone-900 underline decoration-amber-700 underline-offset-8" : ""
+              }`}
+            >
               Shop
             </Link>
             <Link
               href="/orders"
-              className="rounded-full px-2.5 py-1 transition hover:bg-stone-200/60 hover:text-stone-900"
+              className={`transition hover:text-stone-900 ${
+                pathname === "/orders" ? "font-semibold text-stone-900 underline decoration-amber-700 underline-offset-8" : ""
+              }`}
             >
-              Track Orders
-            </Link>
-            <Link
-              href="/#cart"
-              className="rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-amber-800 sm:px-4 sm:text-sm"
-            >
-              Cart
+              My Orders
             </Link>
           </nav>
+
+          {/* Right Actions */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            {username ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  className="flex items-center gap-2 rounded-full border border-stone-200 bg-white py-1 pl-1.5 pr-3 text-xs font-medium text-stone-800 shadow-2xs transition hover:border-stone-400 sm:text-sm"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-700 text-xs font-bold text-white">
+                    {initial}
+                  </span>
+                  <span className="max-w-[90px] truncate">{username}</span>
+                  <span className="text-[10px] text-stone-400">▾</span>
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-stone-200 bg-white py-1.5 shadow-lg">
+                    <div className="border-b border-stone-100 px-4 py-2">
+                      <p className="text-[11px] text-stone-400">Signed in as</p>
+                      <p className="truncate text-sm font-semibold text-stone-900">{username}</p>
+                    </div>
+                    <Link
+                      href="/orders"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"
+                    >
+                      My Orders
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="block w-full px-4 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-800 transition hover:border-stone-900 sm:px-4 sm:text-sm"
+              >
+                Sign In
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={openCart}
+              className="flex items-center gap-2 rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-800 sm:px-4 sm:py-2 sm:text-sm"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+              </svg>
+              <span>Cart</span>
+              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-stone-900">
+                {totalItems}
+              </span>
+            </button>
+
+            {/* Mobile Menu Toggle */}
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label="Toggle menu"
+              className="rounded-lg border border-stone-200 bg-white p-1.5 text-stone-700 md:hidden"
+            >
+              {mobileOpen ? (
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* Mobile Dropdown Drawer */}
+        {mobileOpen && (
+          <div className="border-t border-stone-200 bg-white px-4 py-3 md:hidden">
+            <nav className="flex flex-col gap-2 text-sm font-medium text-stone-700">
+              <Link href="/" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-stone-100">
+                Shop Collection
+              </Link>
+              <Link href="/orders" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-stone-100">
+                My Orders
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  openCart();
+                }}
+                className="rounded-lg px-3 py-2 text-left hover:bg-stone-100"
+              >
+                Shopping Cart ({totalItems})
+              </button>
+            </nav>
+          </div>
+        )}
       </header>
     </>
+  );
+}
+
+export function Header() {
+  return (
+    <Suspense fallback={<div className="h-16 border-b border-stone-200 bg-[#FAF8F5]" />}>
+      <HeaderContent />
+    </Suspense>
   );
 }

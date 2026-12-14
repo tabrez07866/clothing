@@ -1,0 +1,159 @@
+"use client";
+import { useState } from "react";
+import { useCart } from "@/context/CartContext";
+import { graphqlRequest } from "@/lib/graphql";
+
+export function CartDrawer() {
+  const { cart, isCartOpen, closeCart, updateCartQty, removeFromCart, clearCart, totalItems, total } =
+    useCart();
+  const [customerName, setCustomerName] = useState("");
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+
+  if (!isCartOpen) return null;
+
+  const loggedInUser =
+    typeof window !== "undefined" ? localStorage.getItem("customer_username") : null;
+
+  async function checkout() {
+    try {
+      setCheckingOut(true);
+      setError("");
+      setStatus("");
+      for (const item of cart) {
+        for (let i = 0; i < item.quantity; i++) {
+          await graphqlRequest(
+            `mutation ($productId: ID!, $customerName: String) {
+              createOrder(productId: $productId, customerName: $customerName) {
+                order { id }
+              }
+            }`,
+            {
+              productId: item.productId,
+              customerName: loggedInUser || customerName.trim() || "Guest",
+            }
+          );
+        }
+      }
+      clearCart();
+      setStatus("Order placed successfully!");
+      window.dispatchEvent(new Event("products_refresh"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Checkout failed");
+    } finally {
+      setCheckingOut(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Backdrop */}
+      <div
+        onClick={closeCart}
+        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+      />
+
+      {/* Drawer Panel */}
+      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#FAF8F5] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-stone-200 bg-white px-6 py-4">
+          <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-stone-900">
+            Your Cart ({totalItems})
+          </h2>
+          <button
+            type="button"
+            onClick={closeCart}
+            aria-label="Close cart"
+            className="rounded-lg border border-stone-200 px-2.5 py-1 text-sm font-semibold text-stone-600 hover:bg-stone-100"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-6 py-4">
+          {error && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+          {status && (
+            <p className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">
+              {status}
+            </p>
+          )}
+
+          {cart.length === 0 ? (
+            <div className="py-16 text-center">
+              <p className="text-sm text-stone-500">Your cart is currently empty.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-stone-200">
+              {cart.map((item) => (
+                <li key={item.key} className="flex items-center justify-between gap-3 py-4 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-stone-900">{item.name}</p>
+                    {item.variantLabel && (
+                      <p className="text-xs text-stone-500">{item.variantLabel}</p>
+                    )}
+                    <p className="mt-0.5 text-xs font-medium text-stone-600">${item.price} each</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center rounded-lg border border-stone-300 bg-white">
+                      <button
+                        type="button"
+                        onClick={() => updateCartQty(item.key, -1)}
+                        className="px-2.5 py-1 text-xs font-bold hover:bg-stone-100"
+                      >
+                        -
+                      </button>
+                      <span className="w-6 text-center text-xs font-semibold">{item.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateCartQty(item.key, 1)}
+                        className="px-2.5 py-1 text-xs font-bold hover:bg-stone-100"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <span className="w-16 text-right font-bold text-stone-900">
+                      ${(Number(item.price) * item.quantity).toFixed(2)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.key)}
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {cart.length > 0 && (
+          <div className="border-t border-stone-200 bg-white px-6 py-5 space-y-3">
+            {!loggedInUser && (
+              <input
+                placeholder="Your name (or log in)"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              />
+            )}
+            <div className="flex items-center justify-between text-base font-bold text-stone-900">
+              <span>Subtotal</span>
+              <span>${total.toFixed(2)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={checkout}
+              disabled={checkingOut}
+              className="w-full rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase shadow-xs transition hover:bg-amber-800 disabled:bg-amber-300"
+            >
+              {checkingOut ? "Placing Order..." : "Checkout"}
+            </button>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

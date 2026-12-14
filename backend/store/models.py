@@ -34,6 +34,9 @@ class Product(models.Model):
 
 class Order(models.Model):
     product=models.ForeignKey(Product,on_delete=models.CASCADE)
+    user=models.ForeignKey(
+        settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="orders"
+    )
     customer_name=models.CharField(max_length=120,default="Guest")
     status = models.CharField(max_length=20,default="Pending")
     created_at=models.DateTimeField(auto_now_add=True)

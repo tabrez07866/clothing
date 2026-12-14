@@ -35,6 +35,15 @@ def get_admin_user(info):
     except (BadSignature, SignatureExpired, User.DoesNotExist):
         raise Exception("Invalid or expired token")
 
+def get_current_user(info):
+    auth = info.context.META.get("HTTP_AUTHORIZATION", "")
+    if not auth.startswith("Bearer "):
+        return None
+    try:
+        user_id = signer.unsign(auth.split(" ", 1)[1], max_age=86400 * 7)
+        return User.objects.get(pk=user_id)
+    except (BadSignature, SignatureExpired, User.DoesNotExist):
+        return None
 
 def require_menu_access(info, menu_key):
     user = get_admin_user(info)
@@ -184,14 +193,15 @@ class Query(graphene.ObjectType):
         require_menu_access(info, "orders")
         return Order.objects.select_related("product").all()
     
-    my_orders=graphene.List(OrderType,customer_name=graphene.String(required=True))
+    my_orders = graphene.List(OrderType, customer_name=graphene.String(required=False))
 
-    def resolve_my_orders(root,info,customer_name):
-        return(
-            Order.objects.select_related("product")
-            .filter(customer_name__iexact=customer_name)
-            .order_by("-created_at")
-        )
+    def resolve_my_orders(root, info, customer_name=None):
+        user = get_current_user(info)
+        if user:
+            return Order.objects.select_related("product").filter(user=user).order_by("-created_at")
+        if customer_name:
+            return Order.objects.select_related("product").filter(customer_name__iexact=customer_name).order_by("-created_at")
+        return []
     
     def resolve_stats(root,info):
         get_admin_user(info)
@@ -324,13 +334,17 @@ class CreateOrder(graphene.Mutation):
     order = graphene.Field(OrderType)
 
     def mutate(root, info, product_id, customer_name="Guest"):
-        # Public: customers on website/ can place orders without logging in
+        user = get_current_user(info)
         product = Product.objects.get(pk=product_id)
         if product.stock < 1:
             raise Exception("Out of stock")
         product.stock -= 1
         product.save()
-        order = Order.objects.create(product=product, customer_name=customer_name)
+        order = Order.objects.create(
+            product=product,
+            user=user,
+            customer_name=user.username if user else customer_name,
+        )
         return CreateOrder(order=order)
 
 
@@ -457,6 +471,38 @@ class CreateVariant(graphene.Mutation):
         )
         return CreateVariant(variant=variant)
 
+class CustomerRegister(graphene.Mutation):
+    class Arguments:
+        username = graphene.String(required=True)
+        password = graphene.String(required=True)
+        email = graphene.String(required=False)
+
+    token = graphene.String()
+    username = graphene.String()
+
+    def mutate(root, info, username, password, email=""):
+        if User.objects.filter(username=username).exists():
+            raise Exception("Username already taken")
+        user = User.objects.create_user(username=username, password=password, email=email)
+        token = signer.sign(str(user.id))
+        return CustomerRegister(token=token, username=user.username)
+
+
+class CustomerLogin(graphene.Mutation):
+    class Arguments:
+        username = graphene.String(required=True)
+        password = graphene.String(required=True)
+
+    token = graphene.String()
+    username = graphene.String()
+
+    def mutate(root, info, username, password):
+        user = authenticate(username=username, password=password)
+        if not user:
+            raise Exception("Invalid username or password")
+        token = signer.sign(str(user.id))
+        return CustomerLogin(token=token, username=user.username)
+
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
     login = Login.Field()
@@ -472,6 +518,8 @@ class Mutation(graphene.ObjectType):
     set_shop_meta = SetShopMeta.Field()
     delete_shop_meta = DeleteShopMeta.Field()
     create_variant = CreateVariant.Field()
+    customer_register = CustomerRegister.Field()
+    customer_login = CustomerLogin.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
