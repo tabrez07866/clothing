@@ -45,8 +45,21 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-stone-800 px-6 py-4 text-center text-xs text-stone-500">
-        © 2026 HAUTECLOTH. All rights reserved.
+      <div className="border-t border-stone-800 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 text-xs text-stone-500 sm:flex-row">
+          <p>© 2026 HAUTECLOTH. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacy" className="hover:text-stone-300">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-stone-300">
+              Terms of Service
+            </Link>
+            <Link href="/copyright" className="hover:text-stone-300">
+              Copyright &amp; DMCA
+            </Link>
+          </div>
+        </div>
       </div>
     </footer>
   );

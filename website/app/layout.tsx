@@ -16,9 +16,57 @@ const playfair = Playfair_Display({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://hautecloth.netlify.app";
+
 export const metadata: Metadata = {
-  title: "HAUTECLOTH — Modern Clothing Store",
-  description: "Curated fashion, everyday essentials, and seasonal drops.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "HAUTECLOTH — Modern Clothing Store",
+    template: "%s | HAUTECLOTH",
+  },
+  description:
+    "Curated fashion, everyday essentials, and seasonal clothing drops at HAUTECLOTH.",
+  keywords: [
+    "HAUTECLOTH",
+    "clothing store",
+    "modern fashion",
+    "everyday essentials",
+    "hoodies",
+    "streetwear",
+    "online clothing shop",
+  ],
+  authors: [{ name: "HAUTECLOTH" }],
+  creator: "HAUTECLOTH",
+  publisher: "HAUTECLOTH",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: SITE_URL,
+    siteName: "HAUTECLOTH",
+    title: "HAUTECLOTH — Modern Clothing Store",
+    description:
+      "Curated fashion, everyday essentials, and seasonal clothing drops.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "HAUTECLOTH — Modern Clothing Store",
+    description:
+      "Curated fashion, everyday essentials, and seasonal clothing drops.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,6 +76,31 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${jakarta.variable} ${playfair.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#FAF8F5] text-stone-900">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                name: "HAUTECLOTH",
+                url: SITE_URL,
+                email: "support@hautecloth.com",
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                name: "HAUTECLOTH",
+                url: SITE_URL,
+                potentialAction: {
+                  "@type": "SearchAction",
+                  target: `${SITE_URL}/?search={search_term_string}`,
+                  "query-input": "required name=search_term_string",
+                },
+              },
+            ]),
+          }}
+        />
         <CartProvider>
           <Header />
           <div className="flex-1">{children}</div>
