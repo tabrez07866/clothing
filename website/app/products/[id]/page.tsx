@@ -73,7 +73,12 @@ export async function generateMetadata({
   };
 }
 
-async function ProductLoader({ id }: { id: string }) {
+async function ProductLoader({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
   const product = await fetchProductServer(id);
 
   const reviews = product?.reviews || [];
@@ -156,12 +161,11 @@ async function ProductLoader({ id }: { id: string }) {
   );
 }
 
-export default async function ProductDetailPage({
+export default function ProductDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
   return (
     <Suspense
       fallback={
@@ -177,7 +181,7 @@ export default async function ProductDetailPage({
         </main>
       }
     >
-      <ProductLoader id={id} />
+      <ProductLoader params={params} />
     </Suspense>
   );
 }
