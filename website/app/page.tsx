@@ -2,7 +2,9 @@
 import { graphqlRequest } from "@/lib/graphql";
 import { useCart } from "@/context/CartContext";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Heart } from "lucide-react";
 
 type Product = {
   id: string;
@@ -31,7 +33,19 @@ export default function ShopPage() {
   const [desktopSlides, setDesktopSlides] = useState<string[]>([]);
   const [mobileSlides, setMobileSlides] = useState<string[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
+  const router = useRouter();
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [wishlistToast, setWishlistToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function showWishlistToast(message: string) {
+    setWishlistToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setWishlistToast(null);
+    }, 2200);
+  }
 
   async function loadProducts(searchValue = search, sizeValue = sizeFilter, categoryValue = categoryFilter, sortValue = sort) {
     try {
@@ -86,7 +100,70 @@ export default function ShopPage() {
         }
       })
       .catch(() => {});
+
+    if (localStorage.getItem("customer_token")) {
+      graphqlRequest<{ myWishlist: { product: { id: string } }[] }>(
+        `{ myWishlist { product { id } } }`
+      )
+        .then((data) => {
+          setWishlistIds((data.myWishlist || []).map((w) => w.product.id));
+        })
+        .catch(() => {});
+    }
   }, []);
+
+  async function handleToggleWishlist(productId: string) {
+    if (!localStorage.getItem("customer_token")) {
+      router.push("/login");
+      return;
+    }
+
+    const wasSaved = wishlistIds.includes(productId);
+    const nextIds = wasSaved
+      ? wishlistIds.filter((id) => id !== productId)
+      : [...wishlistIds, productId];
+    setWishlistIds(nextIds);
+    window.dispatchEvent(
+      new CustomEvent("wishlist_change", { detail: { count: nextIds.length } })
+    );
+    showWishlistToast(wasSaved ? "Removed from wishlist" : "Added to wishlist");
+
+    try {
+      const res = await graphqlRequest<{ toggleWishlist: { saved: boolean } }>(
+        `mutation ($productId: ID!) {
+          toggleWishlist(productId: $productId) {
+            saved
+          }
+        }`,
+        { productId }
+      );
+      const saved = res.toggleWishlist.saved;
+      setWishlistIds((prev) => {
+        const synced = saved
+          ? prev.includes(productId)
+            ? prev
+            : [...prev, productId]
+          : prev.filter((id) => id !== productId);
+        window.dispatchEvent(
+          new CustomEvent("wishlist_change", { detail: { count: synced.length } })
+        );
+        return synced;
+      });
+    } catch {
+      // Revert on error
+      setWishlistIds((prev) => {
+        const reverted = wasSaved
+          ? prev.includes(productId)
+            ? prev
+            : [...prev, productId]
+          : prev.filter((id) => id !== productId);
+        window.dispatchEvent(
+          new CustomEvent("wishlist_change", { detail: { count: reverted.length } })
+        );
+        return reverted;
+      });
+    }
+  }
 
   const totalSlides = Math.max(desktopSlides.length, mobileSlides.length);
 
@@ -288,11 +365,25 @@ export default function ShopPage() {
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
-            {products.map((p) => (
+            {products.map((p) => {
+              const isSaved = wishlistIds.includes(p.id);
+              return (
               <div
                 key={p.id}
-                className="group flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4"
+                className="group relative flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4"
               >
+                <button
+                  type="button"
+                  onClick={() => handleToggleWishlist(p.id)}
+                  aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
+                  className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white"
+                >
+                  <Heart
+                    className={`h-4 w-4 transition ${
+                      isSaved ? "fill-rose-500 text-rose-500" : "text-stone-600"
+                    }`}
+                  />
+                </button>
                 <Link href={`/products/${p.id}`} className="block">
                   {p.imageUrl && (
                     <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
@@ -336,11 +427,19 @@ export default function ShopPage() {
                   {p.stock <= 0 ? "Out of Stock" : addedId === p.id ? "Added ✓" : "Add to Cart"}
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
       </main>
+
+      {wishlistToast && (
+        <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm">
+          <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
+          <span>{wishlistToast}</span>
+        </div>
+      )}
     </div>
   );
 }

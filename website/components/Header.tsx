@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { Heart } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { graphqlRequest } from "@/lib/graphql";
 
 function HeaderContent() {
   const pathname = usePathname();
@@ -10,14 +12,40 @@ function HeaderContent() {
   const [username, setUsername] = useState<string | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [wishlistCount, setWishlistCount] = useState(0);
 
   useEffect(() => {
+    function loadWishlistCount() {
+      if (!localStorage.getItem("customer_token")) {
+        setWishlistCount(0);
+        return;
+      }
+      graphqlRequest<{ myWishlist: { id: string }[] }>(`{ myWishlist { id } }`)
+        .then((data) => setWishlistCount((data.myWishlist || []).length))
+        .catch(() => {});
+    }
+
     function syncUser() {
       setUsername(localStorage.getItem("customer_username"));
+      loadWishlistCount();
     }
+
+    function handleWishlistChange(e: Event) {
+      const detail = (e as CustomEvent<{ count?: number }>).detail;
+      if (typeof detail?.count === "number") {
+        setWishlistCount(detail.count);
+      } else {
+        loadWishlistCount();
+      }
+    }
+
     syncUser();
     window.addEventListener("customer_auth_change", syncUser);
-    return () => window.removeEventListener("customer_auth_change", syncUser);
+    window.addEventListener("wishlist_change", handleWishlistChange);
+    return () => {
+      window.removeEventListener("customer_auth_change", syncUser);
+      window.removeEventListener("wishlist_change", handleWishlistChange);
+    };
   }, []);
 
   function handleLogout() {
@@ -70,6 +98,20 @@ function HeaderContent() {
               }`}
             >
               My Orders
+            </Link>
+            <Link
+              href="/wishlist"
+              className={`inline-flex items-center gap-1.5 transition hover:text-stone-900 ${
+                pathname === "/wishlist" ? "font-semibold text-stone-900 underline decoration-amber-700 underline-offset-8" : ""
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${pathname === "/wishlist" ? "fill-rose-500 text-rose-500" : ""}`} />
+              <span>Wishlist</span>
+              {wishlistCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white">
+                  {wishlistCount}
+                </span>
+              )}
             </Link>
           </nav>
 
@@ -164,6 +206,17 @@ function HeaderContent() {
               </Link>
               <Link href="/orders" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-stone-100">
                 My Orders
+              </Link>
+              <Link href="/wishlist" onClick={() => setMobileOpen(false)} className="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-stone-100">
+                <span className="flex items-center gap-2">
+                  <Heart className="h-4 w-4 text-rose-500" />
+                  Wishlist
+                </span>
+                {wishlistCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white">
+                    {wishlistCount}
+                  </span>
+                )}
               </Link>
               <button
                 type="button"
