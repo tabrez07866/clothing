@@ -14,6 +14,7 @@ from .models import (
     Attribute,
     ProductType as ProductTypeModel,
     ProductVariant,
+    Wishlist
 )
 
 signer = TimestampSigner()
@@ -123,6 +124,12 @@ class ProductVariantType(DjangoObjectType):
     class Meta:
         model = ProductVariant 
         fields = ("id","sku","price","stock","attributes")
+
+
+class WishlistType(DjangoObjectType):
+    class Meta:
+        model=Wishlist
+        fields=("id","product","created_at")
 
 
 # ====================================================================
@@ -243,6 +250,14 @@ class Query(graphene.ObjectType):
         if keys:
             qs = qs.filter(key__in=keys)
         return qs.order_by("key")
+
+    my_wishlist = graphene.List(WishlistType)
+
+    def resolve_my_wishlist(root,info):
+        user=get_current_user(info)
+        if not user:
+            return []
+        return Wishlist.objects.select_related("product").filter(user=user).order_by("-created_at")
 
 # ====================================================================
 # MUTATIONS (Write operations: Create / Update / Delete / Login)
@@ -505,6 +520,23 @@ class CustomerLogin(graphene.Mutation):
         token = signer.sign(str(user.id))
         return CustomerLogin(token=token, username=user.username)
 
+class ToggleWishlist(graphene.Mutation):
+    class Arguments:
+        product_id = graphene.ID(required=True)
+
+    saved = graphene.Boolean()
+
+    def mutate(root, info, product_id):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Please log in to save items")
+        existing = Wishlist.objects.filter(user=user, product_id=product_id)
+        if existing.exists():
+            existing.delete()
+            return ToggleWishlist(saved=False)
+        Wishlist.objects.create(user=user, product_id=product_id)
+        return ToggleWishlist(saved=True)
+
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
     login = Login.Field()
@@ -522,6 +554,7 @@ class Mutation(graphene.ObjectType):
     create_variant = CreateVariant.Field()
     customer_register = CustomerRegister.Field()
     customer_login = CustomerLogin.Field()
+    toggle_wishlist = ToggleWishlist.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
