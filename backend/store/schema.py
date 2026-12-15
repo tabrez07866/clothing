@@ -335,6 +335,8 @@ class CreateOrder(graphene.Mutation):
 
     def mutate(root, info, product_id, customer_name="Guest"):
         user = get_current_user(info)
+        if not user:
+            raise Exception("Please log in to place an order")
         product = Product.objects.get(pk=product_id)
         if product.stock < 1:
             raise Exception("Out of stock")

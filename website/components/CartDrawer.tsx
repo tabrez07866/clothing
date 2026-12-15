@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
+import { useRouter } from "next/navigation";
 
 export function CartDrawer() {
   const { cart, isCartOpen, closeCart, updateCartQty, removeFromCart, clearCart, totalItems, total } =
@@ -11,12 +12,20 @@ export function CartDrawer() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  const router = useRouter();
+
   if (!isCartOpen) return null;
 
   const loggedInUser =
     typeof window !== "undefined" ? localStorage.getItem("customer_username") : null;
 
   async function checkout() {
+    const token = localStorage.getItem("customer_token");
+    if (!token) {
+      closeCart();
+      router.push("/login?next=checkout");
+      return;
+    }
     try {
       setCheckingOut(true);
       setError("");
@@ -149,7 +158,7 @@ export function CartDrawer() {
               disabled={checkingOut}
               className="w-full rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase shadow-xs transition hover:bg-amber-800 disabled:bg-amber-300"
             >
-              {checkingOut ? "Placing Order..." : "Checkout"}
+              {checkingOut ? "Placing Order..." : loggedInUser ? "Checkout" : "Login to Checkout"}
             </button>
           </div>
         )}
