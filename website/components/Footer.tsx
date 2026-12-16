@@ -3,7 +3,7 @@ import Link from "next/link";
 export function Footer() {
   return (
     <footer className="mt-16 border-t border-stone-200 bg-stone-900 text-stone-300">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-6 py-10 sm:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-6 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <h3 className="font-[family-name:var(--font-display)] text-lg font-bold tracking-wide text-white">
             HAUTECLOTH
@@ -24,13 +24,41 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/wishlist" className="hover:text-white">
+                My Wishlist
+              </Link>
+            </li>
+            <li>
               <Link href="/orders" className="hover:text-white">
                 Track Orders
               </Link>
             </li>
             <li>
-              <Link href="/#cart" className="hover:text-white">
-                Shopping Cart
+              <Link href="/checkout" className="hover:text-white">
+                Checkout
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-400">
+            Legal &amp; Policies
+          </p>
+          <ul className="space-y-2 text-sm">
+            <li>
+              <Link href="/privacy" className="hover:text-white">
+                Privacy Policy
+              </Link>
+            </li>
+            <li>
+              <Link href="/terms" className="hover:text-white">
+                Terms of Service
+              </Link>
+            </li>
+            <li>
+              <Link href="/copyright" className="hover:text-white">
+                Copyright &amp; DMCA
               </Link>
             </li>
           </ul>
