@@ -1,6 +1,7 @@
 "use client";
 import { graphqlRequest } from "@/lib/graphql";
 import { useCart } from "@/context/CartContext";
+import { trackEvent } from "@/lib/analytics";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -128,6 +129,23 @@ export default function ShopPage() {
     );
     showWishlistToast(wasSaved ? "Removed from wishlist" : "Added to wishlist");
 
+    if (!wasSaved) {
+      const prod = products.find((p) => p.id === productId);
+      trackEvent("add_to_wishlist", {
+        currency: "USD",
+        value: Number(prod?.price || 0),
+        items: [
+          {
+            item_id: productId,
+            item_name: prod?.name,
+            item_category: prod?.category?.name,
+            price: Number(prod?.price || 0),
+            quantity: 1,
+          },
+        ],
+      });
+    }
+
     try {
       const res = await graphqlRequest<{ toggleWishlist: { saved: boolean } }>(
         `mutation ($productId: ID!) {
@@ -191,6 +209,19 @@ export default function ShopPage() {
       name: product.name,
       price: product.price,
       stock: product.stock,
+    });
+    trackEvent("add_to_cart", {
+      currency: "USD",
+      value: Number(product.price),
+      items: [
+        {
+          item_id: product.id,
+          item_name: product.name,
+          item_category: product.category?.name,
+          price: Number(product.price),
+          quantity: 1,
+        },
+      ],
     });
     openCart();
   }

@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
 import { useCart } from "@/context/CartContext";
+import { trackEvent } from "@/lib/analytics";
 
 type Review = { id: string; authorName: string; rating: number; comment: string };
 
@@ -75,6 +76,23 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
             fetchProduct();
         }
     }, [id, initialProduct]);
+
+    useEffect(() => {
+        if (!product) return;
+        trackEvent("view_item", {
+            currency: "USD",
+            value: Number(product.price),
+            items: [
+                {
+                    item_id: product.id,
+                    item_name: product.name,
+                    item_category: product.category?.name,
+                    price: Number(product.price),
+                    quantity: 1,
+                },
+            ],
+        });
+    }, [product?.id]);
 
     async function submitReview(e: React.FormEvent) {
         e.preventDefault();
@@ -195,6 +213,20 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
         );
         setAddedMsg(true);
         openCart();
+        trackEvent("add_to_cart", {
+            currency: "USD",
+            value: Number(displayPrice) * qty,
+            items: [
+                {
+                    item_id: product.id,
+                    item_name: product.name,
+                    item_category: product.category?.name,
+                    item_variant: variantLabel,
+                    price: Number(displayPrice),
+                    quantity: qty,
+                },
+            ],
+        });
         setTimeout(() => setAddedMsg(false), 1200);
     }
 

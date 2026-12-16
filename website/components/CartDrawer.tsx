@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
+import { trackEvent } from "@/lib/analytics";
 import { useRouter } from "next/navigation";
 
 export function CartDrawer() {
@@ -45,6 +46,18 @@ export function CartDrawer() {
           );
         }
       }
+      trackEvent("purchase", {
+        transaction_id: `ORD-${Date.now()}`,
+        currency: "USD",
+        value: total,
+        items: cart.map((item) => ({
+          item_id: item.productId,
+          item_name: item.name,
+          item_variant: item.variantLabel,
+          price: Number(item.price),
+          quantity: item.quantity,
+        })),
+      });
       clearCart();
       setStatus("Order placed successfully!");
       window.dispatchEvent(new Event("products_refresh"));
