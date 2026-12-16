@@ -99,7 +99,7 @@ export default function ShopPage() {
           );
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     if (localStorage.getItem("customer_token")) {
       graphqlRequest<{ myWishlist: { product: { id: string } }[] }>(
@@ -108,7 +108,7 @@ export default function ShopPage() {
         .then((data) => {
           setWishlistIds((data.myWishlist || []).map((w) => w.product.id));
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, []);
 
@@ -240,9 +240,8 @@ export default function ShopPage() {
                       key={idx}
                       onClick={() => setSlideIndex(idx)}
                       aria-label={`Slide ${idx + 1}`}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === slideIndex ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/85"
-                      }`}
+                      className={`h-2 rounded-full transition-all ${idx === slideIndex ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/85"
+                        }`}
                     />
                   ))}
                 </div>
@@ -291,11 +290,10 @@ export default function ShopPage() {
                   setSizeFilter(s);
                   loadProducts(search, s, categoryFilter);
                 }}
-                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-                  sizeFilter === s
+                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${sizeFilter === s
                     ? "bg-stone-900 text-white shadow-xs"
                     : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-                }`}
+                  }`}
               >
                 {s || "All Sizes"}
               </button>
@@ -309,11 +307,10 @@ export default function ShopPage() {
               setCategoryFilter("");
               loadProducts(search, sizeFilter, "");
             }}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${
-              categoryFilter === ""
+            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${categoryFilter === ""
                 ? "bg-amber-700 text-white shadow-xs"
                 : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-            }`}
+              }`}
           >
             All Categories
           </button>
@@ -324,11 +321,10 @@ export default function ShopPage() {
                 setCategoryFilter(c.name);
                 loadProducts(search, sizeFilter, c.name);
               }}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                categoryFilter === c.name
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${categoryFilter === c.name
                   ? "bg-amber-700 text-white shadow-xs"
                   : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-              }`}
+                }`}
             >
               {c.name}
             </button>
@@ -368,65 +364,63 @@ export default function ShopPage() {
             {products.map((p) => {
               const isSaved = wishlistIds.includes(p.id);
               return (
-              <div
-                key={p.id}
-                className="group relative flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleToggleWishlist(p.id)}
-                  aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
-                  className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white"
+                <div
+                  key={p.id}
+                  className="group relative flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4"
                 >
-                  <Heart
-                    className={`h-4 w-4 transition ${
-                      isSaved ? "fill-rose-500 text-rose-500" : "text-stone-600"
-                    }`}
-                  />
-                </button>
-                <Link href={`/products/${p.id}`} className="block">
-                  {p.imageUrl && (
-                    <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
-                      <img
-                        src={p.imageUrl}
-                        alt={p.name}
-                        className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                      />
-                    </div>
-                  )}
-                  <div className="mb-1.5 flex flex-wrap items-center gap-1">
-                    {p.category && (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 sm:text-xs">
-                        {p.category.name}
-                      </span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleWishlist(p.id)}
+                    aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
+                    className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white"
+                  >
+                    <Heart
+                      className={`h-4 w-4 transition ${isSaved ? "fill-rose-500 text-rose-500" : "text-stone-600"
+                        }`}
+                    />
+                  </button>
+                  <Link href={`/products/${p.id}`} className="block">
+                    {p.imageUrl && (
+                      <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name}
+                          className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
                     )}
-                    <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700 sm:text-xs">
-                      {p.size}
-                    </span>
-                  </div>
-                  <h3 className="line-clamp-1 font-[family-name:var(--font-display)] text-sm font-semibold text-stone-900 group-hover:underline sm:text-lg">
-                    {p.name}
-                  </h3>
-                  <div className="mt-1 flex items-center justify-between">
-                    <p className="text-base font-bold text-stone-900 sm:text-xl">${p.price}</p>
-                    <p className={`text-[11px] font-medium sm:text-xs ${p.stock > 0 ? "text-emerald-700" : "text-red-500"}`}>
-                      {p.stock > 0 ? `${p.stock} left` : "Sold out"}
-                    </p>
-                  </div>
-                </Link>
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1">
+                      {p.category && (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 sm:text-xs">
+                          {p.category.name}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700 sm:text-xs">
+                        {p.size}
+                      </span>
+                    </div>
+                    <h3 className="line-clamp-1 font-[family-name:var(--font-display)] text-sm font-semibold text-stone-900 group-hover:underline sm:text-lg">
+                      {p.name}
+                    </h3>
+                    <div className="mt-1 flex items-center justify-between">
+                      <p className="text-base font-bold text-stone-900 sm:text-xl">${p.price}</p>
+                      <p className={`text-[11px] font-medium sm:text-xs ${p.stock > 0 ? "text-emerald-700" : "text-red-500"}`}>
+                        {p.stock > 0 ? `${p.stock} left` : "Sold out"}
+                      </p>
+                    </div>
+                  </Link>
 
-                <button
-                  onClick={() => addToCart(p)}
-                  disabled={p.stock <= 0}
-                  className={`mt-3 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white transition active:scale-95 sm:mt-4 sm:py-2.5 sm:text-sm ${
-                    addedId === p.id
-                      ? "bg-emerald-600"
-                      : "bg-stone-900 hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300"
-                  }`}
-                >
-                  {p.stock <= 0 ? "Out of Stock" : addedId === p.id ? "Added ✓" : "Add to Cart"}
-                </button>
-              </div>
+                  <button
+                    onClick={() => addToCart(p)}
+                    disabled={p.stock <= 0}
+                    className={`mt-3 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white transition active:scale-95 sm:mt-4 sm:py-2.5 sm:text-sm ${addedId === p.id
+                        ? "bg-emerald-600"
+                        : "bg-stone-900 hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300"
+                      }`}
+                  >
+                    {p.stock <= 0 ? "Out of Stock" : addedId === p.id ? "Added ✓" : "Add to Cart"}
+                  </button>
+                </div>
               );
             })}
           </div>
