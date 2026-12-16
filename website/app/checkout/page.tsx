@@ -1,0 +1,228 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCart } from "@/context/CartContext";
+import { graphqlRequest } from "@/lib/graphql";
+import { trackEvent } from "@/lib/analytics";
+
+export default function CheckoutPage() {
+    const router = useRouter();
+    const { cart, total, clearCart } = useCart();
+
+    const [fullName, setFullName] = useState("");
+    const [phone, setPhone] = useState("");
+    const [address, setAddress] = useState("");
+    const [city, setCity] = useState("");
+    const [pincode, setPincode] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        const token = localStorage.getItem("customer_token");
+        if (!token) {
+            router.push("/login?next=/checkout");
+            return;
+        }
+        const savedName = localStorage.getItem("customer_username");
+        if (savedName) setFullName(savedName);
+    }, [router]);
+
+    async function handlePlaceOrder(e: React.FormEvent) {
+        e.preventDefault();
+        if (cart.length === 0) return;
+
+        try {
+            setSubmitting(true);
+            setError("");
+
+            for (const item of cart) {
+                for (let i = 0; i < item.quantity; i++) {
+                    await graphqlRequest(
+                        `mutation (
+              $productId: ID!,
+              $customerName: String,
+              $phone: String,
+              $shippingAddress: String,
+              $city: String,
+              $pincode: String
+            ) {
+              createOrder(
+                productId: $productId,
+                customerName: $customerName,
+                phone: $phone,
+                shippingAddress: $shippingAddress,
+                city: $city,
+                pincode: $pincode
+              ) {
+                order { id }
+              }
+            }`,
+                        {
+                            productId: item.productId,
+                            customerName: fullName.trim(),
+                            phone: phone.trim(),
+                            shippingAddress: address.trim(),
+                            city: city.trim(),
+                            pincode: pincode.trim(),
+                        }
+                    );
+                }
+            }
+
+            trackEvent("purchase", {
+                transaction_id: `ORD-${Date.now()}`,
+                currency: "USD",
+                value: total,
+                items: cart.map((item) => ({
+                    item_id: item.productId,
+                    item_name: item.name,
+                    item_variant: item.variantLabel,
+                    price: Number(item.price),
+                    quantity: item.quantity,
+                })),
+            });
+
+            clearCart();
+            window.dispatchEvent(new Event("products_refresh"));
+            router.push("/orders");
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not place order");
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    if (cart.length === 0) {
+        return (
+            <main className="mx-auto max-w-3xl px-6 py-16 text-center">
+                <h1 className="text-2xl font-bold text-stone-900">Your cart is empty</h1>
+                <Link
+                    href="/"
+                    className="mt-4 inline-block rounded-full bg-stone-900 px-6 py-2.5 text-sm font-semibold text-white"
+                >
+                    Back to Shop
+                </Link>
+            </main>
+        );
+    }
+
+    return (
+        <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+            <h1 className="mb-8 font-[family-name:var(--font-display)] text-3xl font-bold text-stone-900">
+                Checkout
+            </h1>
+
+            <div className="grid gap-8 md:grid-cols-3">
+                {/* Left: Shipping Address Form */}
+                <form
+                    onSubmit={handlePlaceOrder}
+                    className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 md:col-span-2"
+                >
+                    <h2 className="text-lg font-semibold text-stone-900">
+                        Shipping Details
+                    </h2>
+
+                    {error && (
+                        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                            {error}
+                        </p>
+                    )}
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <input
+                            required
+                            placeholder="Full Name"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                        />
+                        <input
+                            required
+                            type="tel"
+                            placeholder="Phone Number"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                        />
+                    </div>
+
+                    <textarea
+                        required
+                        rows={3}
+                        placeholder="Street Address, House / Flat No., Landmark"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                    />
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <input
+                            required
+                            placeholder="City"
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                        />
+                        <input
+                            required
+                            placeholder="Pincode / ZIP"
+                            value={pincode}
+                            onChange={(e) => setPincode(e.target.value)}
+                            className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase transition hover:bg-amber-800 disabled:bg-amber-300"
+                    >
+                        {submitting ? "Placing Order..." : `Place Order ($${total.toFixed(2)})`}
+                    </button>
+                </form>
+
+                {/* Right: Order Summary */}
+                <aside className="h-fit rounded-2xl border border-stone-200 bg-white p-6">
+                    <h2 className="mb-4 text-lg font-semibold text-stone-900">
+                        Order Summary
+                    </h2>
+                    <ul className="divide-y divide-stone-100 text-sm">
+                        {cart.map((item) => (
+                            <li key={item.key} className="flex items-center justify-between gap-3 py-2.5">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    {item.imageUrl ? (
+                                        <img
+                                            src={item.imageUrl}
+                                            alt={item.name}
+                                            className="h-12 w-12 shrink-0 rounded-lg bg-stone-100 object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-[10px] text-stone-400">
+                                            No img
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium text-stone-900">{item.name}</p>
+                                        <p className="text-xs text-stone-500">
+                                            Qty: {item.quantity}
+                                            {item.variantLabel ? ` · ${item.variantLabel}` : ""}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span className="shrink-0 font-semibold text-stone-900">
+                                    ${(Number(item.price) * item.quantity).toFixed(2)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="mt-4 flex justify-between border-t border-stone-200 pt-4 text-base font-bold text-stone-900">
+                        <span>Total</span>
+                        <span>${total.toFixed(2)}</span>
+                    </div>
+                </aside>
+            </div>
+        </main>
+    );
+}

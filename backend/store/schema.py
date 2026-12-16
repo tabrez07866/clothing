@@ -65,7 +65,7 @@ class ProductType(DjangoObjectType):
 class OrderType(DjangoObjectType):
     class Meta:
         model = Order
-        fields = ("id", "product", "customer_name", "status", "created_at")
+        fields = ("id", "product", "customer_name","phone","shipping_address","city","pincode", "status", "created_at")
 
 class CategoryType(DjangoObjectType):
     class Meta:
@@ -345,10 +345,22 @@ class CreateOrder(graphene.Mutation):
     class Arguments:
         product_id = graphene.ID(required=True)
         customer_name = graphene.String(required=False)
+        phone=graphene.String(required=False)
+        shipping_address=graphene.String(required=False)
+        city=graphene.String(required=False)
+        pincode= graphene.String(required=False)
 
     order = graphene.Field(OrderType)
 
-    def mutate(root, info, product_id, customer_name="Guest"):
+    def mutate(root,
+            info, 
+            product_id, 
+            customer_name="Guest",
+            phone="",
+            shipping_address="",
+            city="",
+            pincode="",
+        ):
         user = get_current_user(info)
         if not user:
             raise Exception("Please log in to place an order")
@@ -361,6 +373,10 @@ class CreateOrder(graphene.Mutation):
             product=product,
             user=user,
             customer_name=user.username if user else customer_name,
+            phone=phone,
+            shipping_address=shipping_address,
+            city=city,
+            pincode=pincode,
         )
         return CreateOrder(order=order)
 

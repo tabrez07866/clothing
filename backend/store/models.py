@@ -38,6 +38,10 @@ class Order(models.Model):
         settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="orders"
     )
     customer_name=models.CharField(max_length=120,default="Guest")
+    phone=models.CharField(max_length=20,blank=True,default="")
+    shipping_address= models.TextField(blank=True,default="")
+    city=models.CharField(max_length=80,blank=True,default="")
+    pincode=models.CharField(max_length=20,blank=True,default="")
     status = models.CharField(max_length=20,default="Pending")
     created_at=models.DateTimeField(auto_now_add=True)
 

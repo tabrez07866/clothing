@@ -209,6 +209,7 @@ export default function ShopPage() {
       name: product.name,
       price: product.price,
       stock: product.stock,
+      imageUrl: product.imageUrl,
     });
     trackEvent("add_to_cart", {
       currency: "USD",

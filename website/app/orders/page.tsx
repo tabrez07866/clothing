@@ -7,7 +7,7 @@ type Order = {
     id: string;
     status: string;
     createdAt: string;
-    product: { name: string; price: string };
+    product: { id?: string; name: string; price: string; imageUrl?: string | null };
 };
 
 export default function TrackOrdersPage() {
@@ -28,7 +28,7 @@ export default function TrackOrdersPage() {
                     id
                     status
                     createdAt
-                    product { name price }
+                    product { id name price imageUrl }
                   }
                 }`,
                 nameArg ? { customerName: nameArg } : {}
@@ -78,8 +78,10 @@ export default function TrackOrdersPage() {
                      status
                      createdAt
                      product {
+                       id
                        name
                        price
+                       imageUrl
                      }
                    }
                 }`,
@@ -126,10 +128,23 @@ export default function TrackOrdersPage() {
             ) : (
                 <ul className="space-y-3">
                     {orders.map((o) => (
-                        <li key={o.id} className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-4">
-                            <div>
-                                <p className="font-semibold">{o.product.name}</p>
-                                <p className="text-sm text-zinc-500">${o.product.price}</p>
+                        <li key={o.id} className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4">
+                            <div className="flex min-w-0 items-center gap-3.5">
+                                {o.product.imageUrl ? (
+                                    <img
+                                        src={o.product.imageUrl}
+                                        alt={o.product.name}
+                                        className="h-14 w-14 shrink-0 rounded-lg bg-zinc-100 object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-[10px] text-zinc-400">
+                                        No img
+                                    </div>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="truncate font-semibold">{o.product.name}</p>
+                                    <p className="text-sm text-zinc-500">${o.product.price}</p>
+                                </div>
                             </div>
                             <div className="flex items-center gap-2">
                                 <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold">

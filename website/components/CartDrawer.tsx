@@ -20,52 +20,73 @@ export function CartDrawer() {
   const loggedInUser =
     typeof window !== "undefined" ? localStorage.getItem("customer_username") : null;
 
-  async function checkout() {
+  // async function checkout() {
+  //   const token = localStorage.getItem("customer_token");
+  //   if (!token) {
+  //     closeCart();
+  //     router.push("/login?next=checkout");
+  //     return;
+  //   }
+  //   try {
+  //     setCheckingOut(true);
+  //     setError("");
+  //     setStatus("");
+  //     for (const item of cart) {
+  //       for (let i = 0; i < item.quantity; i++) {
+  //         await graphqlRequest(
+  //           `mutation ($productId: ID!, $customerName: String) {
+  //             createOrder(productId: $productId, customerName: $customerName) {
+  //               order { id }
+  //             }
+  //           }`,
+  //           {
+  //             productId: item.productId,
+  //             customerName: loggedInUser || customerName.trim() || "Guest",
+  //           }
+  //         );
+  //       }
+  //     }
+  //     trackEvent("purchase", {
+  //       transaction_id: `ORD-${Date.now()}`,
+  //       currency: "USD",
+  //       value: total,
+  //       items: cart.map((item) => ({
+  //         item_id: item.productId,
+  //         item_name: item.name,
+  //         item_variant: item.variantLabel,
+  //         price: Number(item.price),
+  //         quantity: item.quantity,
+  //       })),
+  //     });
+  //     clearCart();
+  //     setStatus("Order placed successfully!");
+  //     window.dispatchEvent(new Event("products_refresh"));
+  //   } catch (err) {
+  //     setError(err instanceof Error ? err.message : "Checkout failed");
+  //   } finally {
+  //     setCheckingOut(false);
+  //   }
+  // }
+
+  function goToCheckout() {
     const token = localStorage.getItem("customer_token");
+    closeCart();
     if (!token) {
-      closeCart();
-      router.push("/login?next=checkout");
+      router.push("/login?next=/checkout");
       return;
     }
-    try {
-      setCheckingOut(true);
-      setError("");
-      setStatus("");
-      for (const item of cart) {
-        for (let i = 0; i < item.quantity; i++) {
-          await graphqlRequest(
-            `mutation ($productId: ID!, $customerName: String) {
-              createOrder(productId: $productId, customerName: $customerName) {
-                order { id }
-              }
-            }`,
-            {
-              productId: item.productId,
-              customerName: loggedInUser || customerName.trim() || "Guest",
-            }
-          );
-        }
-      }
-      trackEvent("purchase", {
-        transaction_id: `ORD-${Date.now()}`,
-        currency: "USD",
-        value: total,
-        items: cart.map((item) => ({
-          item_id: item.productId,
-          item_name: item.name,
-          item_variant: item.variantLabel,
-          price: Number(item.price),
-          quantity: item.quantity,
-        })),
-      });
-      clearCart();
-      setStatus("Order placed successfully!");
-      window.dispatchEvent(new Event("products_refresh"));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Checkout failed");
-    } finally {
-      setCheckingOut(false);
-    }
+    trackEvent("begin_checkout", {
+      currency: "USD",
+      value: total,
+      items: cart.map((item) => ({
+        item_id: item.productId,
+        item_name: item.name,
+        item_variant: item.variantLabel,
+        price: Number(item.price),
+        quantity: item.quantity,
+      })),
+    });
+    router.push("/checkout");
   }
 
   return (
@@ -108,6 +129,17 @@ export function CartDrawer() {
             <ul className="divide-y divide-stone-200">
               {cart.map((item) => (
                 <li key={item.key} className="flex items-center justify-between gap-3 py-4 text-sm">
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="h-14 w-14 shrink-0 rounded-lg bg-stone-100 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-[10px] text-stone-400">
+                      No img
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-stone-900">{item.name}</p>
                     {item.variantLabel && (
@@ -150,31 +182,22 @@ export function CartDrawer() {
             </ul>
           )}
         </div>
-
         {cart.length > 0 && (
           <div className="border-t border-stone-200 bg-white px-6 py-5 space-y-3">
-            {!loggedInUser && (
-              <input
-                placeholder="Your name (or log in)"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-              />
-            )}
             <div className="flex items-center justify-between text-base font-bold text-stone-900">
               <span>Subtotal</span>
               <span>${total.toFixed(2)}</span>
             </div>
             <button
               type="button"
-              onClick={checkout}
-              disabled={checkingOut}
-              className="w-full rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase shadow-xs transition hover:bg-amber-800 disabled:bg-amber-300"
+              onClick={goToCheckout}
+              className="w-full rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase shadow-xs transition hover:bg-amber-800"
             >
-              {checkingOut ? "Placing Order..." : loggedInUser ? "Checkout" : "Login to Checkout"}
+              {loggedInUser ? "Proceed to Checkout" : "Login to Checkout"}
             </button>
           </div>
         )}
+
       </aside>
     </div>
   );

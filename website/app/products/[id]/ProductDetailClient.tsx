@@ -207,6 +207,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 name: product.name,
                 price: displayPrice,
                 stock: displayStock,
+                imageUrl: product.imageUrl,
                 variantLabel,
             },
             qty

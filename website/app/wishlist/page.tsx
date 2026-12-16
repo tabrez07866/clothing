@@ -94,6 +94,7 @@ export default function WishlistPage() {
       name: product.name,
       price: product.price,
       stock: product.stock,
+      imageUrl: product.imageUrl || undefined,
       variantLabel: product.size || undefined,
     });
     openCart();

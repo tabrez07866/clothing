@@ -7,6 +7,7 @@ export type CartItem = {
   name: string;
   price: string;
   stock: number;
+  imageUrl?: string;
   variantLabel?: string;
   quantity: number;
 };
