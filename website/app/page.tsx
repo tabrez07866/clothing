@@ -156,30 +156,21 @@ export default function ShopPage() {
         { productId }
       );
       const saved = res.toggleWishlist.saved;
-      setWishlistIds((prev) => {
-        const synced = saved
-          ? prev.includes(productId)
-            ? prev
-            : [...prev, productId]
-          : prev.filter((id) => id !== productId);
-        window.dispatchEvent(
-          new CustomEvent("wishlist_change", { detail: { count: synced.length } })
-        );
-        return synced;
-      });
+      const synced = saved
+        ? nextIds.includes(productId)
+          ? nextIds
+          : [...nextIds, productId]
+        : nextIds.filter((id) => id !== productId);
+      setWishlistIds(synced);
+      window.dispatchEvent(
+        new CustomEvent("wishlist_change", { detail: { count: synced.length } })
+      );
     } catch {
       // Revert on error
-      setWishlistIds((prev) => {
-        const reverted = wasSaved
-          ? prev.includes(productId)
-            ? prev
-            : [...prev, productId]
-          : prev.filter((id) => id !== productId);
-        window.dispatchEvent(
-          new CustomEvent("wishlist_change", { detail: { count: reverted.length } })
-        );
-        return reverted;
-      });
+      setWishlistIds(wishlistIds);
+      window.dispatchEvent(
+        new CustomEvent("wishlist_change", { detail: { count: wishlistIds.length } })
+      );
     }
   }
 

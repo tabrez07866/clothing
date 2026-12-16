@@ -72,13 +72,11 @@ export default function WishlistPage() {
         }`,
         { productId }
       );
-      setItems((prev) => {
-        const next = prev.filter((item) => item.product.id !== productId);
-        window.dispatchEvent(
-          new CustomEvent("wishlist_change", { detail: { count: next.length } })
-        );
-        return next;
-      });
+      const next = items.filter((item) => item.product.id !== productId);
+      setItems(next);
+      window.dispatchEvent(
+        new CustomEvent("wishlist_change", { detail: { count: next.length } })
+      );
     } catch {
       // Ignore transient errors
     } finally {
