@@ -144,7 +144,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
 
     if (loading) {
         return (
-            <main className="mx-auto max-w-6xl animate-pulse px-4 py-6 sm:px-6 sm:py-10">
+            <main className="w-full animate-pulse px-4 py-6 sm:px-8 sm:py-10 lg:px-14">
                 <div className="h-4 w-28 rounded bg-stone-200" />
                 <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
                     <div>
@@ -237,7 +237,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
         : "5.0";
 
     return (
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+        <main className="w-full px-4 py-6 sm:px-8 sm:py-10 lg:px-14">
             <Link href="/" className="inline-block text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline">
                 ← Back to Store
             </Link>

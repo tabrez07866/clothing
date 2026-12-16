@@ -169,7 +169,7 @@ export default function ProductDetailPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto max-w-6xl px-6 py-10">
+        <main className="w-full px-4 py-10 sm:px-8 lg:px-14">
           <div className="grid gap-10 md:grid-cols-2 animate-pulse">
             <div className="aspect-square rounded-2xl bg-stone-200/80" />
             <div className="space-y-4">

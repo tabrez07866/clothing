@@ -109,7 +109,7 @@ export default function CheckoutPage() {
     }
 
     return (
-        <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <main className="w-full px-4 py-10 sm:px-8 lg:px-14">
             <h1 className="mb-8 font-[family-name:var(--font-display)] text-3xl font-bold text-stone-900">
                 Checkout
             </h1>

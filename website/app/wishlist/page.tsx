@@ -99,7 +99,7 @@ export default function WishlistPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <main className="w-full px-4 py-10 sm:px-8 lg:px-14">
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">

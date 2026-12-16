@@ -94,7 +94,7 @@ export default function TrackOrdersPage() {
     }
 
     return (
-        <main className="mx-auto max-w-2xl px-6 py-10 font-sans">
+        <main className="w-full px-4 py-10 font-sans sm:px-8 lg:px-14">
             <Link href="/" className="text-sm text-zinc-600 hover:underline">
                 ← Back to Store
             </Link>

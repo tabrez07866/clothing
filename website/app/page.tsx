@@ -220,7 +220,7 @@ export default function ShopPage() {
 
   return (
     <div className="bg-[#FAF8F5] text-stone-900">
-      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
+      <main className="w-full px-4 py-5 sm:px-8 sm:py-8 lg:px-14">
         {loading && totalSlides === 0 && (
           <div className="mb-6 h-44 w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:h-64" />
         )}
