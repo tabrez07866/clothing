@@ -4,6 +4,7 @@ from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db.models import Sum
+from django.utils.text import slugify
 from .models import (
     Category,
     Product,
@@ -14,7 +15,8 @@ from .models import (
     Attribute,
     ProductType as ProductTypeModel,
     ProductVariant,
-    Wishlist
+    Wishlist,
+    Collection,
 )
 
 signer = TimestampSigner()
@@ -130,6 +132,21 @@ class WishlistType(DjangoObjectType):
     class Meta:
         model=Wishlist
         fields=("id","product","created_at")
+
+
+class CollectionType(DjangoObjectType):
+    class Meta:
+        model=Collection
+        fields=(
+            "id",
+            "name",
+            "slug",
+            "description",
+            "image_url",
+            "is_active",
+            "products",
+            "created_at",
+        )
 
 
 # ====================================================================
@@ -258,6 +275,27 @@ class Query(graphene.ObjectType):
         if not user:
             return []
         return Wishlist.objects.select_related("product").filter(user=user).order_by("-created_at")
+
+    collections = graphene.List(
+        CollectionType, include_inactive=graphene.Boolean(required=False)
+    )
+    collection = graphene.Field(
+        CollectionType, slug=graphene.String(required=True)
+    )
+
+    def resolve_collections(root, info, include_inactive=False):
+        qs = Collection.objects.prefetch_related("products").order_by("-created_at")
+        if include_inactive:
+            get_admin_user(info)
+            return qs
+        return qs.filter(is_active=True)
+
+    def resolve_collection(root, info, slug):
+        return (
+            Collection.objects.prefetch_related("products")
+            .filter(slug=slug, is_active=True)
+            .first()
+        )
 
 # ====================================================================
 # MUTATIONS (Write operations: Create / Update / Delete / Login)
@@ -552,6 +590,97 @@ class ToggleWishlist(graphene.Mutation):
             return ToggleWishlist(saved=False)
         Wishlist.objects.create(user=user, product_id=product_id)
         return ToggleWishlist(saved=True)
+
+
+class CreateCollection(graphene.Mutation):
+    class Arguments:
+        name = graphene.String(required=True)
+        slug = graphene.String(required=False)
+        description = graphene.String(required=False)
+        image_url = graphene.String(required=False)
+        is_active = graphene.Boolean(required=False)
+        product_ids = graphene.List(graphene.ID, required=False)
+
+    collection = graphene.Field(CollectionType)
+
+    def mutate(
+        root,
+        info,
+        name,
+        slug=None,
+        description="",
+        image_url="",
+        is_active=True,
+        product_ids=None,
+    ):
+        get_admin_user(info)
+        final_slug = slugify(slug or name)
+        col = Collection.objects.create(
+            name=name,
+            slug=final_slug,
+            description=description,
+            image_url=image_url,
+            is_active=is_active,
+        )
+        if product_ids is not None:
+            col.products.set(product_ids)
+        return CreateCollection(collection=col)
+
+
+class UpdateCollection(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+        name = graphene.String(required=False)
+        slug = graphene.String(required=False)
+        description = graphene.String(required=False)
+        image_url = graphene.String(required=False)
+        is_active = graphene.Boolean(required=False)
+        product_ids = graphene.List(graphene.ID, required=False)
+
+    collection = graphene.Field(CollectionType)
+
+    def mutate(
+        root,
+        info,
+        id,
+        name=None,
+        slug=None,
+        description=None,
+        image_url=None,
+        is_active=None,
+        product_ids=None,
+    ):
+        get_admin_user(info)
+        col = Collection.objects.get(pk=id)
+        if name is not None:
+            col.name = name
+        if slug is not None:
+            col.slug = slugify(slug)
+        if description is not None:
+            col.description = description
+        if image_url is not None:
+            col.image_url = image_url
+        if is_active is not None:
+            col.is_active = is_active
+        col.save()
+        if product_ids is not None:
+            col.products.set(product_ids)
+        return UpdateCollection(collection=col)
+
+
+class DeleteCollection(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+
+    ok = graphene.Boolean()
+
+    def mutate(root, info, id):
+        get_admin_user(info)
+        Collection.objects.filter(pk=id).delete()
+        return DeleteCollection(ok=True)
+
+
+
 
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):

@@ -12,7 +12,8 @@ from .models import (
     Attribute,
     ProductType,
     ProductVariant,
-    Wishlist
+    Wishlist,
+    Collection
 )
 
 admin.site.register(Category)
@@ -25,3 +26,4 @@ admin.site.register(Attribute)
 admin.site.register(ProductType)
 admin.site.register(ProductVariant)
 admin.site.register(Wishlist)
+admin.site.register(Collection)

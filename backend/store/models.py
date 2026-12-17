@@ -132,3 +132,18 @@ class Wishlist(models.Model):
 
     def __str__(self):
         return f"{self.user.username} ❤️ {self.product.name}"
+
+class Collection(models.Model):
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=140,unique=True)
+    description = models.TextField(blank=True,default="")
+    image_url = models.URLField(blank=True,default="")
+    is_active = models.BooleanField(default=True)
+    products = models.ManyToManyField(
+        Product,blank=True,related_name="collections"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
