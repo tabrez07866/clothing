@@ -700,6 +700,9 @@ class Mutation(graphene.ObjectType):
     customer_register = CustomerRegister.Field()
     customer_login = CustomerLogin.Field()
     toggle_wishlist = ToggleWishlist.Field()
+    create_collection = CreateCollection.Field()
+    update_collection = UpdateCollection.Field()
+    delete_collection = DeleteCollection.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
