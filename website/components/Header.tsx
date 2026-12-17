@@ -84,12 +84,20 @@ function HeaderContent() {
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-7 text-sm font-medium text-stone-600 md:flex">
             <Link
-              href="/"
+              href="/collections"
               className={`transition hover:text-stone-900 ${
-                pathname === "/" ? "font-semibold text-stone-900 underline decoration-amber-700 underline-offset-8" : ""
+                pathname === "/collections" ? "font-semibold text-stone-900 underline decoration-amber-700 underline-offset-8" : ""
               }`}
             >
-              Shop
+              Shop All
+            </Link>
+            <Link
+              href="/collections/best-sellers"
+              className={`transition hover:text-stone-900 ${
+                pathname === "/collections/best-sellers" ? "font-semibold text-stone-900 underline decoration-amber-700 underline-offset-8" : ""
+              }`}
+            >
+              Best Sellers
             </Link>
             <Link
               href="/orders"
@@ -201,8 +209,11 @@ function HeaderContent() {
         {mobileOpen && (
           <div className="border-t border-stone-200 bg-white px-4 py-3 md:hidden">
             <nav className="flex flex-col gap-2 text-sm font-medium text-stone-700">
-              <Link href="/" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-stone-100">
-                Shop Collection
+              <Link href="/collections" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-stone-100">
+                Shop All
+              </Link>
+              <Link href="/collections/best-sellers" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 font-semibold text-amber-800 hover:bg-amber-50">
+                Best Sellers
               </Link>
               <Link href="/orders" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-stone-100">
                 My Orders
