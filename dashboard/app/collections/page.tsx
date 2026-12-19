@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { adminGraphql } from "@/lib/graphql";
 
+
+//use
 type Product = {
     id: string;
     name: string;
