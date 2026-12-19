@@ -244,7 +244,7 @@ export default function CollectionsAdminPage() {
                             </div>
                         </div>
                         <div className="flex gap-2 text-xs">
-                            <button onClick={() => startEdit(col)} className="text-blue-600 hover:underline">
+                            <button onClick={() => startEdit(col)} className="text-blue-600 hover:underline ">
                                 Edit
                             </button>
                             <button onClick={() => handleDelete(col.id)} className="text-red-600 hover:underline">
