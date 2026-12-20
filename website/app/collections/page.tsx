@@ -15,13 +15,25 @@ type Collection = {
 
 export default function CollectionsPage() {
     const [collections, setCollections] = useState<Collection[]>([]);
+    const [allCount, setAllCount] = useState<number>(0);
+    const [allCover, setAllCover] = useState<string>("");
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        graphqlRequest<{ collections: Collection[] }>(
-            `{ collections { id name slug description imageUrl products { id } } }`
-        )
-            .then((data) => setCollections(data.collections || []))
+        Promise.all([
+            graphqlRequest<{ collections: Collection[] }>(
+                `{ collections { id name slug description imageUrl products { id } } }`
+            ),
+            graphqlRequest<{ products: { id: string; imageUrl: string }[] }>(
+                `{ products { id imageUrl } }`
+            ),
+        ])
+            .then(([colData, prodData]) => {
+                setCollections(colData.collections || []);
+                const prods = prodData.products || [];
+                setAllCount(prods.length);
+                setAllCover(prods[0]?.imageUrl || "");
+            })
             .finally(() => setLoading(false));
     }, []);
 
@@ -39,6 +51,29 @@ export default function CollectionsPage() {
                 </div>
             ) : (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    <Link
+                        href="/collections/all"
+                        className="group overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                        <div className="aspect-[16/10] w-full bg-stone-100">
+                            {allCover && (
+                                <img
+                                    src={allCover}
+                                    alt="All Products"
+                                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                />
+                            )}
+                        </div>
+                        <div className="p-4">
+                            <h2 className="text-lg font-bold text-stone-900">All Products</h2>
+                            <p className="mt-1 line-clamp-2 text-xs text-stone-500">
+                                Browse our entire catalog with filters, sizes, and sorting.
+                            </p>
+                            <p className="mt-2 text-xs font-semibold text-amber-800">
+                                {allCount} products →
+                            </p>
+                        </div>
+                    </Link>
                     {collections.map((c) => (
                         <Link
                             key={c.id}

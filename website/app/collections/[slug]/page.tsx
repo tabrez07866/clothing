@@ -41,6 +41,23 @@ function CollectionDetailContent() {
   const [mobileSheet, setMobileSheet] = useState<"filter" | "sort" | null>(null);
 
   useEffect(() => {
+    if (slug === "all") {
+      graphqlRequest<{ products: Product[] }>(
+        `{ products { id name price size stock imageUrl category { name } } }`
+      )
+        .then((data) =>
+          setCollection({
+            id: "all",
+            name: "All Products",
+            description: "Explore every piece in our store with filters, sizes, and sorting.",
+            imageUrl: "",
+            products: data.products || [],
+          })
+        )
+        .finally(() => setLoading(false));
+      return;
+    }
+
     graphqlRequest<{ collection: Collection | null }>(
       `query ($slug: String!) {
         collection(slug: $slug) {
