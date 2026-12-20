@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 import Script from "next/script";
 import "./globals.css";
 
@@ -134,10 +135,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         <CartProvider>
-          <Header />
-          <div className="flex-1">{children}</div>
-          <Footer />
-          <CartDrawer />
+          <WishlistProvider>
+            <Header />
+            <div className="flex-1">{children}</div>
+            <Footer />
+            <CartDrawer />
+          </WishlistProvider>
         </CartProvider>
       </body>
     </html>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowUpDown, Check, Search, SlidersHorizontal, X } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
-import { useCart } from "@/context/CartContext";
+import { ProductCard } from "@/components/ProductCard";
 
 type Product = {
   id: string;
@@ -29,7 +29,6 @@ const SIZES = ["", "S", "M", "L", "XL"];
 
 function CollectionDetailContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { addToCart, openCart } = useCart();
   const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -322,61 +321,7 @@ function CollectionDetailContent() {
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {filteredProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4"
-                >
-                  <Link href={`/products/${p.id}`}>
-                    {p.imageUrl && (
-                      <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                        />
-                      </div>
-                    )}
-                    <div className="mb-1 flex flex-wrap gap-1">
-                      {p.category?.name && (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                          {p.category.name}
-                        </span>
-                      )}
-                      {p.size && (
-                        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700">
-                          {p.size}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="line-clamp-1 font-[family-name:var(--font-display)] text-sm font-semibold text-stone-900 sm:text-base">
-                      {p.name}
-                    </h2>
-                    <div className="mt-1 flex items-center justify-between">
-                      <p className="text-base font-bold text-stone-900">${p.price}</p>
-                      <p className={`text-[11px] font-medium ${p.stock > 0 ? "text-emerald-700" : "text-red-500"}`}>
-                        {p.stock > 0 ? `${p.stock} left` : "Sold out"}
-                      </p>
-                    </div>
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={p.stock <= 0}
-                    onClick={() => {
-                      addToCart({
-                        key: p.id,
-                        productId: p.id,
-                        name: p.name,
-                        price: p.price,
-                        stock: p.stock,
-                        imageUrl: p.imageUrl,
-                      });
-                      openCart();
-                    }}
-                    className="mt-3 w-full rounded-xl bg-stone-900 py-2 text-xs font-semibold text-white transition hover:bg-amber-800 disabled:bg-stone-300"
-                  >
-                    {p.stock > 0 ? "Add to Cart" : "Out of Stock"}
-                  </button>
-                </div>
+                <ProductCard key={p.id} product={p} />
               ))}
             </div>
           )}
