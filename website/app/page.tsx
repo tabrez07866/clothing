@@ -6,6 +6,11 @@ import { graphqlRequest } from "@/lib/graphql";
 import { optimizeImage } from "@/lib/image";
 import { CollectionSection } from "@/components/CollectionSection";
 import { PromoDealsStrip } from "@/components/PromoDealsStrip";
+import {
+  LookbookSection,
+  TrustStrip,
+  VipOfferBanner,
+} from "@/components/HomeShowcaseSections";
 import { ProductCard, type ProductCardData } from "@/components/ProductCard";
 
 type CollectionCard = {
@@ -186,6 +191,9 @@ export default function ShopPage() {
         {/* Hardcoded Extra 10% Off Deals Strip */}
         <PromoDealsStrip />
 
+        {/* Value & Trust Strip */}
+        <TrustStrip />
+
         {/* Shop by Collection */}
         {aboveFoldLoading && collections.length === 0 ? (
           <section className="mb-10">
@@ -324,6 +332,12 @@ export default function ShopPage() {
             </div>
           )}
         </section>
+
+        {/* Editorial Lookbook Split Section */}
+        <LookbookSection />
+
+        {/* VIP Insider 15% Off Banner */}
+        <VipOfferBanner />
       </main>
     </div>
   );

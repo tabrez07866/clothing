@@ -195,7 +195,7 @@ function HeaderContent() {
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-stone-200 bg-white py-1.5 shadow-lg">
+                  <div className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-stone-200 bg-white py-1.5 shadow-lg">
                     <div className="border-b border-stone-100 px-4 py-2">
                       <p className="text-[11px] text-stone-400">Signed in as</p>
                       <p className="truncate text-sm font-semibold text-stone-900">{username}</p>
