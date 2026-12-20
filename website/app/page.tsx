@@ -72,7 +72,9 @@ export default function ShopPage() {
     loadProducts();
     graphqlRequest<{ categories: { id: string; name: string }[] }>(
       `{ categories { id name } }`
-    ).then((data) => setCategories(data.categories));
+    )
+      .then((data) => setCategories(data.categories))
+      .catch(() => {});
 
     graphqlRequest<{ collections: CollectionCard[] }>(
       `{ collections { id name slug imageUrl products { id } } }`

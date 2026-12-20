@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
+import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
 import { trackEvent } from "@/lib/analytics";
@@ -14,8 +16,6 @@ export function CartDrawer() {
   const [error, setError] = useState("");
 
   const router = useRouter();
-
-  if (!isCartOpen) return null;
 
   const loggedInUser =
     typeof window !== "undefined" ? localStorage.getItem("customer_username") : null;
@@ -90,15 +90,26 @@ export function CartDrawer() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div
+      className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-300 ${
+        isCartOpen
+          ? "pointer-events-auto opacity-100"
+          : "pointer-events-none opacity-0"
+      }`}
+      aria-hidden={!isCartOpen}
+    >
       {/* Backdrop */}
       <div
         onClick={closeCart}
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300"
       />
 
       {/* Drawer Panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#FAF8F5] shadow-2xl">
+      <aside
+        className={`relative z-10 flex h-full w-full max-w-md flex-col bg-[#FAF8F5] shadow-2xl transition-transform duration-300 ease-out ${
+          isCartOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-stone-200 bg-white px-6 py-4">
           <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-stone-900">
             Your Cart ({totalItems})
@@ -122,8 +133,20 @@ export function CartDrawer() {
           )}
 
           {cart.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="text-sm text-stone-500">Your cart is currently empty.</p>
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-stone-200/70 text-stone-500">
+                <ShoppingBag className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-stone-600">
+                Your cart is currently empty.
+              </p>
+              <Link
+                href="/collections/all"
+                onClick={closeCart}
+                className="mt-5 inline-flex items-center justify-center rounded-full bg-stone-900 px-6 py-2.5 text-xs font-semibold tracking-wide text-white uppercase transition hover:bg-amber-800"
+              >
+                Shop All
+              </Link>
             </div>
           ) : (
             <ul className="divide-y divide-stone-200">
