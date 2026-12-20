@@ -243,17 +243,17 @@ export default function ShopPage() {
     <div className="bg-[#FAF8F5] text-stone-900">
       <main className="w-full px-4 py-5 sm:px-8 sm:py-8 lg:px-14">
         {aboveFoldLoading && totalSlides === 0 && (
-          <div className="mb-6 aspect-[3/4] w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:aspect-[16/6]" />
+          <div className="mb-6 aspect-[3/4] w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:aspect-video" />
         )}
         {totalSlides > 0 && (
-          <section className="relative mb-6 aspect-[3/4] overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8 sm:aspect-[16/6]">
+          <section className="relative mb-6 aspect-[3/4] overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8 sm:aspect-video">
             {desktopSlides.length > 0 && (
               <img
                 src={optimizeImage(desktopSlides[slideIndex % desktopSlides.length], 1400)}
                 alt={`Banner ${slideIndex + 1}`}
                 fetchPriority={slideIndex === 0 ? "high" : "auto"}
                 decoding="async"
-                className="hidden h-full w-full object-cover sm:block"
+                className="hidden h-full w-full object-cover object-top sm:block"
               />
             )}
             {mobileSlides.length > 0 && (

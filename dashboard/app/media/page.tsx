@@ -8,6 +8,7 @@ export default function MediaPage() {
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [deletingUrl, setDeletingUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
 
   useEffect(() => {
@@ -51,6 +52,37 @@ export default function MediaPage() {
     navigator.clipboard.writeText(url);
     setCopiedUrl(url);
     setTimeout(() => setCopiedUrl(null), 2000);
+  }
+
+  async function handleDeleteImage(url: string) {
+    const token = localStorage.getItem("admin_token");
+    if (!token) return;
+    setDeletingUrl(url);
+    setUploadError("");
+    try {
+      const res = await fetch(UPLOAD_URL, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ url }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setUploadError(data.error || "Could not delete from Cloudinary");
+        return;
+      }
+      setUploadedImages((prev) => {
+        const updated = prev.filter((item) => item !== url);
+        localStorage.setItem("uploaded_images", JSON.stringify(updated));
+        return updated;
+      });
+    } catch {
+      setUploadError("Could not reach upload server");
+    } finally {
+      setDeletingUrl(null);
+    }
   }
 
   return (
@@ -105,6 +137,13 @@ export default function MediaPage() {
                     className="flex-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                   >
                     Use in Product
+                  </button>
+                  <button
+                    onClick={() => handleDeleteImage(url)}
+                    disabled={deletingUrl === url}
+                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                  >
+                    {deletingUrl === url ? "..." : "Delete"}
                   </button>
                 </div>
               </div>

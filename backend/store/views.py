@@ -1,4 +1,6 @@
+import json
 import os
+import re
 import cloudinary
 import cloudinary.uploader
 from django.contrib.auth import get_user_model
@@ -17,10 +19,15 @@ signer = TimestampSigner()
 User = get_user_model()
 
 
+def _extract_public_id(url: str) -> str | None:
+    match = re.search(r"/upload/(?:v\d+/)?(.+?)\.[a-zA-Z0-9]+$", url)
+    return match.group(1) if match else None
+
+
 @csrf_exempt
 def upload_image(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "POST required"}, status=405)
+    if request.method not in ("POST", "DELETE"):
+        return JsonResponse({"error": "POST or DELETE required"}, status=405)
 
     # Verify admin Bearer token (same token used for GraphQL)
     auth = request.META.get("HTTP_AUTHORIZATION", "")
@@ -33,7 +40,19 @@ def upload_image(request):
         return JsonResponse({"error": "Invalid or expired token"}, status=401)
 
     if not user.is_superuser and not user.dashboard_menus.filter(key="media").exists():
-        return JsonResponse({"error": "No permission to upload media"}, status=403)
+        return JsonResponse({"error": "No permission to manage media"}, status=403)
+
+    if request.method == "DELETE":
+        try:
+            body = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
+        url = body.get("url", "")
+        public_id = _extract_public_id(url)
+        if not public_id:
+            return JsonResponse({"error": "Invalid Cloudinary URL"}, status=400)
+        result = cloudinary.uploader.destroy(public_id)
+        return JsonResponse({"deleted": True, "result": result.get("result")})
 
     image_file = request.FILES.get("file")
     if not image_file:
