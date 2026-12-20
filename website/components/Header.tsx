@@ -15,6 +15,10 @@ function HeaderContent() {
   const [wishlistCount, setWishlistCount] = useState(0);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  useEffect(() => {
     function loadWishlistCount() {
       if (!localStorage.getItem("customer_token")) {
         setWishlistCount(0);

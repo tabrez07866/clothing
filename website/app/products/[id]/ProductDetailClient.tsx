@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
 import { useCart } from "@/context/CartContext";
@@ -30,6 +30,7 @@ export type Product = {
 
 function ProductDetail({ initialProduct = null }: { initialProduct?: Product | null }) {
     const { id } = useParams<{ id: string }>();
+    const router = useRouter();
     const [product, setProduct] = useState<Product | null>(initialProduct);
     const [loading, setLoading] = useState(!initialProduct);
     const [error, setError] = useState("");
@@ -118,30 +119,36 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
         setProduct(data.product);
     }
 
-    async function buyNow() {
-        if (!product) return;
-        try {
-            setBuying(true);
-            setOrderMsg("");
-            for (let i = 0; i < qty; i++) {
-                await graphqlRequest(
-                    `mutation ($productId: ID!, $customerName: String) {
-                        createOrder(productId: $productId, customerName: $customerName) {
-                            order { id }
-                        }
-                    }`,
-                    {
-                        productId: product.id,
-                        customerName: localStorage.getItem("customer_username") || "Guest",
-                    }
-                );
-            }
-            setOrderMsg(`Order placed for ${qty} × ${product.name}!`);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not place order");
-        } finally {
-            setBuying(false);
-        }
+    function buyNow() {
+        if (!product || displayStock <= 0) return;
+        addToCart(
+            {
+                key: selectedVariant ? `${product.id}-${selectedVariant.id}` : product.id,
+                productId: product.id,
+                name: product.name,
+                price: displayPrice,
+                stock: displayStock,
+                imageUrl: product.imageUrl,
+                variantLabel,
+            },
+            qty
+        );
+        trackEvent("begin_checkout", {
+            currency: "USD",
+            value: Number(displayPrice) * qty,
+            items: [
+                {
+                    item_id: product.id,
+                    item_name: product.name,
+                    item_category: product.category?.name,
+                    item_variant: variantLabel,
+                    price: Number(displayPrice),
+                    quantity: qty,
+                },
+            ],
+        });
+        const token = localStorage.getItem("customer_token");
+        router.push(token ? "/checkout" : "/login?next=/checkout");
     }
 
     if (loading) {
