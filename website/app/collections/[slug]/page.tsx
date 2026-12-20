@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpDown, Check, Search, SlidersHorizontal, X } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
 import { ProductCard } from "@/components/ProductCard";
@@ -29,20 +29,44 @@ const SIZES = ["", "S", "M", "L", "XL"];
 
 function CollectionDetailContent() {
   const { slug } = useParams<{ slug: string }>();
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-
-  useEffect(() => {
-    setSearch(searchParams.get("search") || "");
-  }, [searchParams]);
-  const [sizeFilter, setSizeFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [sort, setSort] = useState("");
-  const [inStockOnly, setInStockOnly] = useState(false);
+  const search = searchParams.get("search") || "";
+  const sizeFilter = searchParams.get("size") || "";
+  const categoryFilter = searchParams.get("category") || "";
+  const sort = searchParams.get("sort") || "";
+  const inStockOnly = searchParams.get("inStock") === "1";
   const [mobileSheet, setMobileSheet] = useState<"filter" | "sort" | null>(null);
+
+  function setFilterParam(updates: Record<string, string | null>) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [k, v] of Object.entries(updates)) {
+      if (v) params.set(k, v);
+      else params.delete(k);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  function setSearch(val: string) {
+    setFilterParam({ search: val || null });
+  }
+  function setSizeFilter(val: string) {
+    setFilterParam({ size: val || null });
+  }
+  function setCategoryFilter(val: string) {
+    setFilterParam({ category: val || null });
+  }
+  function setSort(val: string) {
+    setFilterParam({ sort: val || null });
+  }
+  function setInStockOnly(val: boolean) {
+    setFilterParam({ inStock: val ? "1" : null });
+  }
 
   useEffect(() => {
     if (slug === "all") {
@@ -129,11 +153,7 @@ function CollectionDetailContent() {
   const hasActiveFilter = activeFilterCount > 0 || Boolean(sort);
 
   function clearAllFilters() {
-    setSearch("");
-    setSizeFilter("");
-    setCategoryFilter("");
-    setSort("");
-    setInStockOnly(false);
+    router.replace(pathname, { scroll: false });
   }
 
   return (
@@ -308,6 +328,43 @@ function CollectionDetailContent() {
 
         {/* Right: Product Grid */}
         <div className="min-w-0 flex-1">
+          {hasActiveFilter && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {[
+                search ? { key: "search", label: `Search: "${search}"`, clear: () => setSearch("") } : null,
+                categoryFilter ? { key: "category", label: `Category: ${categoryFilter}`, clear: () => setCategoryFilter("") } : null,
+                sizeFilter ? { key: "size", label: `Size: ${sizeFilter}`, clear: () => setSizeFilter("") } : null,
+                inStockOnly ? { key: "inStock", label: "In Stock Only", clear: () => setInStockOnly(false) } : null,
+                sort
+                  ? {
+                      key: "sort",
+                      label: `Sort: ${sort === "price_asc" ? "Low → High" : "High → Low"}`,
+                      clear: () => setSort(""),
+                    }
+                  : null,
+              ]
+                .filter((chip): chip is NonNullable<typeof chip> => Boolean(chip))
+                .map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={chip.clear}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-800 shadow-2xs transition hover:border-stone-900 hover:bg-stone-50"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3.5 w-3.5 text-stone-500" />
+                  </button>
+                ))}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="px-2 py-1 text-xs font-semibold text-amber-800 hover:underline"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
           {filteredProducts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
               <p className="text-sm font-medium text-stone-600">
