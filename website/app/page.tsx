@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
 import { optimizeImage } from "@/lib/image";
 import { CollectionSection } from "@/components/CollectionSection";
+import { PromoDealsStrip } from "@/components/PromoDealsStrip";
 import { ProductCard, type ProductCardData } from "@/components/ProductCard";
 
 type CollectionCard = {
@@ -181,6 +182,9 @@ export default function ShopPage() {
             )}
           </section>
         )}
+
+        {/* Hardcoded Extra 10% Off Deals Strip */}
+        <PromoDealsStrip />
 
         {/* Shop by Collection */}
         {aboveFoldLoading && collections.length === 0 ? (
