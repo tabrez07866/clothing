@@ -39,6 +39,7 @@ export default function ShopPage() {
   const [error, setError] = useState("");
   const [desktopSlides, setDesktopSlides] = useState<string[]>([]);
   const [mobileSlides, setMobileSlides] = useState<string[]>([]);
+  const [slideLinks, setSlideLinks] = useState<string[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
   const router = useRouter();
   const [addedId, setAddedId] = useState<string | null>(null);
@@ -101,6 +102,12 @@ export default function ShopPage() {
           setMobileSlides(
             keys
               .filter((k) => k.startsWith("mobile"))
+              .map((k) => parsed[k])
+              .filter(Boolean)
+          );
+          setSlideLinks(
+            keys
+              .filter((k) => k.startsWith("link"))
               .map((k) => parsed[k])
               .filter(Boolean)
           );
@@ -247,24 +254,29 @@ export default function ShopPage() {
         )}
         {totalSlides > 0 && (
           <section className="relative mb-6 aspect-[3/4] overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8 sm:aspect-video">
-            {desktopSlides.length > 0 && (
-              <img
-                src={optimizeImage(desktopSlides[slideIndex % desktopSlides.length], 1400)}
-                alt={`Banner ${slideIndex + 1}`}
-                fetchPriority={slideIndex === 0 ? "high" : "auto"}
-                decoding="async"
-                className="hidden h-full w-full object-cover object-top sm:block"
-              />
-            )}
-            {mobileSlides.length > 0 && (
-              <img
-                src={optimizeImage(mobileSlides[slideIndex % mobileSlides.length], 800)}
-                alt={`Banner ${slideIndex + 1}`}
-                fetchPriority={slideIndex === 0 ? "high" : "auto"}
-                decoding="async"
-                className="block h-full w-full object-cover sm:hidden"
-              />
-            )}
+            <Link
+              href={slideLinks[slideIndex] || "/collections/all"}
+              className="block h-full w-full"
+            >
+              {desktopSlides.length > 0 && (
+                <img
+                  src={optimizeImage(desktopSlides[slideIndex % desktopSlides.length], 1400)}
+                  alt={`Banner ${slideIndex + 1}`}
+                  fetchPriority={slideIndex === 0 ? "high" : "auto"}
+                  decoding="async"
+                  className="hidden h-full w-full object-cover object-top sm:block"
+                />
+              )}
+              {mobileSlides.length > 0 && (
+                <img
+                  src={optimizeImage(mobileSlides[slideIndex % mobileSlides.length], 800)}
+                  alt={`Banner ${slideIndex + 1}`}
+                  fetchPriority={slideIndex === 0 ? "high" : "auto"}
+                  decoding="async"
+                  className="block h-full w-full object-cover sm:hidden"
+                />
+              )}
+            </Link>
 
             {totalSlides > 1 && (
               <>
