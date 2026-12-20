@@ -1,5 +1,6 @@
 "use client";
 import { graphqlRequest } from "@/lib/graphql";
+import { optimizeImage } from "@/lib/image";
 import { useCart } from "@/context/CartContext";
 import { trackEvent } from "@/lib/analytics";
 import Link from "next/link";
@@ -32,10 +33,10 @@ export default function ShopPage() {
   const { addToCart: addItemToCart, openCart } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
   const [collections, setCollections] = useState<CollectionCard[]>([]);
+  const [aboveFoldLoading, setAboveFoldLoading] = useState(true);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [desktopSlides, setDesktopSlides] = useState<string[]>([]);
   const [mobileSlides, setMobileSlides] = useState<string[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -69,24 +70,24 @@ export default function ShopPage() {
   }
 
   useEffect(() => {
-    loadProducts();
-    graphqlRequest<{ categories: { id: string; name: string }[] }>(
-      `{ categories { id name } }`
-    )
-      .then((data) => setCategories(data.categories))
-      .catch(() => {});
+    let cancelled = false;
 
-    graphqlRequest<{ collections: CollectionCard[] }>(
-      `{ collections { id name slug imageUrl products { id } } }`
-    )
-      .then((data) => setCollections(data.collections || []))
-      .catch(() => {});
+    async function loadByPriority() {
+      // Priority 1: Above-the-fold (Hero Banner + Shop by Collection) in ONE request
+      try {
+        const topData = await graphqlRequest<{
+          collections: CollectionCard[];
+          shopMeta: { key: string; value: string }[];
+        }>(
+          `{
+            collections { id name slug imageUrl products { id } }
+            shopMeta(keys: ["banner_slider"]) { key value }
+          }`
+        );
+        if (cancelled) return;
+        setCollections(topData.collections || []);
 
-    graphqlRequest<{ shopMeta: { key: string; value: string }[] }>(
-      `{ shopMeta(keys: ["banner_slider"]) { key value } }`
-    )
-      .then((data) => {
-        const entry = data.shopMeta?.[0];
+        const entry = topData.shopMeta?.[0];
         if (entry?.value) {
           const parsed: Record<string, string> =
             typeof entry.value === "string" ? JSON.parse(entry.value) : entry.value;
@@ -104,18 +105,33 @@ export default function ShopPage() {
               .filter(Boolean)
           );
         }
-      })
-      .catch(() => { });
+      } catch {
+        // Ignore banner/collection transient failures
+      } finally {
+        if (!cancelled) setAboveFoldLoading(false);
+      }
 
-    if (localStorage.getItem("customer_token")) {
-      graphqlRequest<{ myWishlist: { product: { id: string } }[] }>(
-        `{ myWishlist { product { id } } }`
-      )
-        .then((data) => {
-          setWishlistIds((data.myWishlist || []).map((w) => w.product.id));
-        })
-        .catch(() => { });
+      // Priority 2: Below-the-fold (Featured Products + Wishlist)
+      if (!cancelled) {
+        loadProducts();
+        if (localStorage.getItem("customer_token")) {
+          graphqlRequest<{ myWishlist: { product: { id: string } }[] }>(
+            `{ myWishlist { product { id } } }`
+          )
+            .then((data) => {
+              if (!cancelled) {
+                setWishlistIds((data.myWishlist || []).map((w) => w.product.id));
+              }
+            })
+            .catch(() => {});
+        }
+      }
     }
+
+    loadByPriority();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleToggleWishlist(productId: string) {
@@ -226,23 +242,27 @@ export default function ShopPage() {
   return (
     <div className="bg-[#FAF8F5] text-stone-900">
       <main className="w-full px-4 py-5 sm:px-8 sm:py-8 lg:px-14">
-        {loading && totalSlides === 0 && (
-          <div className="mb-6 h-44 w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:h-64" />
+        {aboveFoldLoading && totalSlides === 0 && (
+          <div className="mb-6 aspect-[3/4] w-full animate-pulse rounded-2xl bg-stone-200/80 sm:mb-8 sm:aspect-[16/6]" />
         )}
         {totalSlides > 0 && (
-          <section className="relative mb-6 overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8">
+          <section className="relative mb-6 aspect-[3/4] overflow-hidden rounded-2xl bg-stone-900 shadow-md sm:mb-8 sm:aspect-[16/6]">
             {desktopSlides.length > 0 && (
               <img
-                src={desktopSlides[slideIndex % desktopSlides.length]}
+                src={optimizeImage(desktopSlides[slideIndex % desktopSlides.length], 1400)}
                 alt={`Banner ${slideIndex + 1}`}
-                className="hidden h-auto w-full sm:block"
+                fetchPriority={slideIndex === 0 ? "high" : "auto"}
+                decoding="async"
+                className="hidden h-full w-full object-cover sm:block"
               />
             )}
             {mobileSlides.length > 0 && (
               <img
-                src={mobileSlides[slideIndex % mobileSlides.length]}
+                src={optimizeImage(mobileSlides[slideIndex % mobileSlides.length], 800)}
                 alt={`Banner ${slideIndex + 1}`}
-                className="block h-auto w-full sm:hidden"
+                fetchPriority={slideIndex === 0 ? "high" : "auto"}
+                decoding="async"
+                className="block h-full w-full object-cover sm:hidden"
               />
             )}
 
@@ -279,7 +299,31 @@ export default function ShopPage() {
         )}
 
         {/* Shop by Collection */}
-        {collections.length > 0 && (
+        {aboveFoldLoading && collections.length === 0 ? (
+          <section className="mb-10">
+            <div className="mb-4 flex items-end justify-between">
+              <div>
+                <div className="h-3 w-24 animate-pulse rounded bg-stone-200/80" />
+                <div className="mt-2 h-7 w-48 animate-pulse rounded bg-stone-200/80 sm:h-8" />
+              </div>
+              <div className="h-4 w-20 animate-pulse rounded bg-stone-200/80" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="animate-pulse overflow-hidden rounded-2xl border border-stone-200/80 bg-white"
+                >
+                  <div className="aspect-[4/3] w-full bg-stone-200/80" />
+                  <div className="flex items-center justify-between p-3 sm:p-4">
+                    <div className="h-4 w-24 rounded bg-stone-200/80 sm:h-5" />
+                    <div className="h-5 w-7 rounded-full bg-stone-200/80" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : collections.length > 0 && (
           <section className="mb-10">
             <div className="mb-4 flex items-end justify-between">
               <div>
@@ -307,8 +351,10 @@ export default function ShopPage() {
                   <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100">
                     {col.imageUrl ? (
                       <img
-                        src={col.imageUrl}
+                        src={optimizeImage(col.imageUrl, 600)}
                         alt={col.name}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                     ) : (
@@ -364,16 +410,16 @@ export default function ShopPage() {
                   className="animate-pulse rounded-2xl border border-stone-200/80 bg-white p-3 sm:p-4"
                 >
                   <div className="mb-3 aspect-square w-full rounded-xl bg-stone-200/80" />
-                  <div className="mb-2 flex gap-1.5">
+                  <div className="mb-1.5 flex gap-1">
                     <div className="h-4 w-14 rounded-full bg-stone-200/80" />
                     <div className="h-4 w-8 rounded-full bg-stone-200/80" />
                   </div>
-                  <div className="h-5 w-3/4 rounded bg-stone-200/80" />
-                  <div className="mt-2 flex items-center justify-between">
-                    <div className="h-6 w-16 rounded bg-stone-200/80" />
+                  <div className="h-4 w-3/4 rounded bg-stone-200/80 sm:h-6" />
+                  <div className="mt-1.5 flex items-center justify-between">
+                    <div className="h-5 w-16 rounded bg-stone-200/80 sm:h-7" />
                     <div className="h-4 w-12 rounded bg-stone-200/80" />
                   </div>
-                  <div className="mt-3 h-9 w-full rounded-xl bg-stone-200/80 sm:mt-4 sm:h-10" />
+                  <div className="mt-3 h-8 w-full rounded-xl bg-stone-200/80 sm:mt-4 sm:h-10" />
                 </div>
               ))}
             </div>
@@ -405,8 +451,10 @@ export default function ShopPage() {
                     {p.imageUrl && (
                       <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
                         <img
-                          src={p.imageUrl}
+                          src={optimizeImage(p.imageUrl, 500)}
                           alt={p.name}
+                          loading="lazy"
+                          decoding="async"
                           className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-105"
                         />
                       </div>

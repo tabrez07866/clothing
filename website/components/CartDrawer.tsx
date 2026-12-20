@@ -91,12 +91,11 @@ export function CartDrawer() {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 flex justify-end transition-all duration-300 ${
         isCartOpen
-          ? "pointer-events-auto opacity-100"
-          : "pointer-events-none opacity-0"
+          ? "visible pointer-events-auto opacity-100"
+          : "invisible pointer-events-none opacity-0"
       }`}
-      aria-hidden={!isCartOpen}
     >
       {/* Backdrop */}
       <div
