@@ -15,7 +15,9 @@ type WishlistProductInfo = {
 
 type WishlistContextType = {
   wishlistIds: string[];
+  togglingIds: string[];
   isWishlisted: (productId: string) => boolean;
+  isToggling: (productId: string) => boolean;
   toggleWishlist: (product: WishlistProductInfo) => Promise<void>;
 };
 
@@ -24,6 +26,7 @@ const WishlistContext = createContext<WishlistContextType | null>(null);
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [togglingIds, setTogglingIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -58,12 +61,18 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     return wishlistIds.includes(productId);
   }
 
+  function isToggling(productId: string) {
+    return togglingIds.includes(productId);
+  }
+
   async function toggleWishlist(product: WishlistProductInfo) {
     if (!localStorage.getItem("customer_token")) {
       router.push("/login");
       return;
     }
+    if (togglingIds.includes(product.id)) return;
 
+    setTogglingIds((prev) => [...prev, product.id]);
     const wasSaved = wishlistIds.includes(product.id);
     const nextIds = wasSaved
       ? wishlistIds.filter((id) => id !== product.id)
@@ -115,11 +124,13 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       window.dispatchEvent(
         new CustomEvent("wishlist_change", { detail: { count: wishlistIds.length } })
       );
+    } finally {
+      setTogglingIds((prev) => prev.filter((id) => id !== product.id));
     }
   }
 
   return (
-    <WishlistContext.Provider value={{ wishlistIds, isWishlisted, toggleWishlist }}>
+    <WishlistContext.Provider value={{ wishlistIds, togglingIds, isWishlisted, isToggling, toggleWishlist }}>
       {children}
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm">

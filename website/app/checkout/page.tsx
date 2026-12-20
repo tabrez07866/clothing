@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
 import { trackEvent } from "@/lib/analytics";
+import { Loader } from "@/components/Loader";
 
 export default function CheckoutPage() {
     const router = useRouter();
@@ -177,9 +178,16 @@ export default function CheckoutPage() {
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase transition hover:bg-amber-800 disabled:bg-amber-300"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 py-3 text-sm font-semibold tracking-wide text-white uppercase transition hover:bg-amber-800 disabled:bg-amber-300"
                     >
-                        {submitting ? "Placing Order..." : `Place Order ($${total.toFixed(2)})`}
+                        {submitting ? (
+                            <>
+                                <Loader size="sm" />
+                                <span>Placing Order...</span>
+                            </>
+                        ) : (
+                            `Place Order ($${total.toFixed(2)})`
+                        )}
                     </button>
                 </form>
 

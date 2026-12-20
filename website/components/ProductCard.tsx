@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { Loader } from "@/components/Loader";
 import { optimizeImage } from "@/lib/image";
 import { trackEvent } from "@/lib/analytics";
 
@@ -20,10 +21,11 @@ export type ProductCardData = {
 
 export function ProductCard({ product }: { product: ProductCardData }) {
   const { addToCart, openCart } = useCart();
-  const { isWishlisted, toggleWishlist } = useWishlist();
+  const { isWishlisted, isToggling, toggleWishlist } = useWishlist();
   const [added, setAdded] = useState(false);
 
   const saved = isWishlisted(product.id);
+  const toggling = isToggling(product.id);
 
   function handleAdd() {
     if (product.stock <= 0) return;
@@ -58,14 +60,19 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <button
         type="button"
         onClick={() => toggleWishlist(product)}
+        disabled={toggling}
         aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
-        className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white"
+        className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white disabled:cursor-wait"
       >
-        <Heart
-          className={`h-4 w-4 transition ${
-            saved ? "fill-rose-500 text-rose-500" : "text-stone-600"
-          }`}
-        />
+        {toggling ? (
+          <Loader size="sm" />
+        ) : (
+          <Heart
+            className={`h-4 w-4 transition ${
+              saved ? "fill-rose-500 text-rose-500" : "text-stone-600"
+            }`}
+          />
+        )}
       </button>
 
       <Link href={`/products/${product.id}`} className="block">

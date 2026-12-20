@@ -41,7 +41,6 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
     );
     const [imgIndex, setImgIndex] = useState(0);
     const [qty, setQty] = useState(1);
-    const [customerName, setCustomerName] = useState("");
     const [orderMsg, setOrderMsg] = useState("");
     const [buying, setBuying] = useState(false);
     const [addedMsg, setAddedMsg] = useState(false);
@@ -131,7 +130,10 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                             order { id }
                         }
                     }`,
-                    { productId: product.id, customerName: customerName.trim() || "Guest" }
+                    {
+                        productId: product.id,
+                        customerName: localStorage.getItem("customer_username") || "Guest",
+                    }
                 );
             }
             setOrderMsg(`Order placed for ${qty} × ${product.name}!`);
@@ -392,13 +394,6 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                                     </button>
                                 </div>
                             </div>
-
-                            <input
-                                placeholder="Your name for order"
-                                value={customerName}
-                                onChange={(e) => setCustomerName(e.target.value)}
-                                className="flex-1 min-w-[160px] rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-900"
-                            />
                         </div>
 
                         <div className="flex gap-3">

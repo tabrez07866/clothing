@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
+import { Loader } from "@/components/Loader";
 
 type Order = {
     id: string;
@@ -16,6 +17,7 @@ export default function TrackOrdersPage() {
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
     const [loggedInUser, setLoggedInUser] = useState<string | null>(null);
+    const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [error, setError] = useState("");
 
     async function loadOrders(nameArg?: string) {
@@ -58,6 +60,7 @@ export default function TrackOrdersPage() {
 
     async function cancelOrder(orderId: string) {
         try {
+            setCancellingId(orderId);
             setError("")
             await graphqlRequest(
                 `mutation($orderId:ID!){
@@ -90,6 +93,8 @@ export default function TrackOrdersPage() {
             setOrders(data.myOrders);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Could not cancel order");
+        } finally {
+            setCancellingId(null);
         }
     }
 
@@ -123,7 +128,11 @@ export default function TrackOrdersPage() {
 
             {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
-            {searched && orders.length === 0 ? (
+            {loading ? (
+                <div className="flex justify-center py-12">
+                    <Loader size="lg" label="Loading your orders..." />
+                </div>
+            ) : searched && orders.length === 0 ? (
                 <p className="text-sm text-zinc-500">No orders found for "{customerName}".</p>
             ) : (
                 <ul className="space-y-3">
@@ -153,9 +162,17 @@ export default function TrackOrdersPage() {
                                 {o.status === "Pending" && (
                                     <button
                                         onClick={() => cancelOrder(o.id)}
-                                        className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700"
+                                        disabled={cancellingId === o.id}
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-70"
                                     >
-                                        Cancel
+                                        {cancellingId === o.id ? (
+                                            <>
+                                                <Loader size="sm" />
+                                                <span>Cancelling...</span>
+                                            </>
+                                        ) : (
+                                            "Cancel"
+                                        )}
                                     </button>
                                 )}
                             </div>

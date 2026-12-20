@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag, Trash2, ArrowRight } from "lucide-react";
+import { Loader } from "@/components/Loader";
 import { graphqlRequest } from "../../lib/graphql";
 import { useCart } from "../../context/CartContext";
+import { useWishlist } from "../../context/WishlistContext";
 
 type WishlistProduct = {
   id: string;
@@ -22,6 +24,7 @@ type WishlistItem = {
 
 export default function WishlistPage() {
   const { addToCart, openCart } = useCart();
+  const { toggleWishlist } = useWishlist();
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(true);
@@ -64,21 +67,8 @@ export default function WishlistPage() {
   async function handleRemove(productId: string) {
     setRemovingId(productId);
     try {
-      await graphqlRequest<{ toggleWishlist: { saved: boolean } }>(
-        `mutation ($productId: ID!) {
-          toggleWishlist(productId: $productId) {
-            saved
-          }
-        }`,
-        { productId }
-      );
-      const next = items.filter((item) => item.product.id !== productId);
-      setItems(next);
-      window.dispatchEvent(
-        new CustomEvent("wishlist_change", { detail: { count: next.length } })
-      );
-    } catch {
-      // Ignore transient errors
+      await toggleWishlist({ id: productId });
+      setItems((prev) => prev.filter((item) => item.product.id !== productId));
     } finally {
       setRemovingId(null);
     }
@@ -184,16 +174,22 @@ export default function WishlistPage() {
           {items.map(({ id, product }) => (
             <div
               key={id}
-              className="group relative flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md sm:p-4"
+              className={`group relative flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md sm:p-4 ${
+                removingId === product.id ? "opacity-60" : ""
+              }`}
             >
               <button
                 type="button"
                 onClick={() => handleRemove(product.id)}
                 disabled={removingId === product.id}
                 aria-label="Remove from wishlist"
-                className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-500 shadow-xs backdrop-blur-xs transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-500 shadow-xs backdrop-blur-xs transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-90"
               >
-                <Trash2 className="h-4 w-4" />
+                {removingId === product.id ? (
+                  <Loader size="sm" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
               </button>
 
               <Link href={`/products/${product.id}`} className="block">
