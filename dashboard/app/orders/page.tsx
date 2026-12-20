@@ -5,8 +5,13 @@ import { adminGraphql } from "@/lib/graphql";
 type Order = {
   id: string;
   customerName: string;
+  phone?: string;
+  shippingAddress?: string;
+  city?: string;
+  pincode?: string;
   status: string;
-  product: { name: string; price: string };
+  createdAt?: string;
+  product: { name: string; price: string; imageUrl?: string };
 };
 
 export default function OrdersPage() {
@@ -14,7 +19,10 @@ export default function OrdersPage() {
 
   async function loadOrders() {
     const data = await adminGraphql<{ orders: Order[] }>(`{
-      orders { id customerName status product { name price } }
+      orders {
+        id customerName phone shippingAddress city pincode status createdAt
+        product { name price imageUrl }
+      }
     }`);
     setOrders(data.orders || []);
   }
@@ -53,10 +61,32 @@ export default function OrdersPage() {
         ) : (
           <ul className="divide-y divide-zinc-100">
             {orders.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                <div>
-                  <span className="font-semibold">{o.customerName}</span> ordered{" "}
-                  <span className="font-medium">{o.product.name}</span> (${o.product.price})
+              <li key={o.id} className="flex flex-wrap items-start justify-between gap-4 py-4 text-sm">
+                <div className="flex items-start gap-3">
+                  {o.product.imageUrl && (
+                    <img
+                      src={o.product.imageUrl}
+                      alt={o.product.name}
+                      className="h-12 w-12 shrink-0 rounded-lg bg-zinc-100 object-cover"
+                    />
+                  )}
+                  <div>
+                    <p>
+                      <span className="font-semibold">{o.customerName}</span> ordered{" "}
+                      <span className="font-medium">{o.product.name}</span> (${o.product.price})
+                    </p>
+                    {(o.phone || o.shippingAddress || o.city || o.pincode) && (
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {o.phone && <span className="mr-2 font-medium text-zinc-700">📞 {o.phone}</span>}
+                        {[o.shippingAddress, o.city, o.pincode].filter(Boolean).join(", ")}
+                      </p>
+                    )}
+                    {o.createdAt && (
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {new Date(o.createdAt).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   {o.status === "Cancelled" ? (
