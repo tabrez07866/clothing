@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { optimizeImage } from "@/lib/image";
 import { graphqlRequest } from "@/lib/graphql";
 import { trackEvent } from "@/lib/analytics";
 import { useRouter } from "next/navigation";
@@ -148,56 +149,70 @@ export function CartDrawer() {
               </Link>
             </div>
           ) : (
-            <ul className="divide-y divide-stone-200">
+            <ul className="space-y-3">
               {cart.map((item) => (
-                <li key={item.key} className="flex items-center justify-between gap-3 py-4 text-sm">
+                <li
+                  key={item.key}
+                  className="flex items-start gap-3.5 rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-2xs"
+                >
                   {item.imageUrl ? (
                     <img
-                      src={item.imageUrl}
+                      src={optimizeImage(item.imageUrl, 200)}
                       alt={item.name}
-                      className="h-14 w-14 shrink-0 rounded-lg bg-stone-100 object-cover"
+                      className="h-16 w-16 shrink-0 rounded-xl bg-stone-100 object-contain"
                     />
                   ) : (
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-[10px] text-stone-400">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-[10px] text-stone-400">
                       No img
                     </div>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-stone-900">{item.name}</p>
-                    {item.variantLabel && (
-                      <p className="text-xs text-stone-500">{item.variantLabel}</p>
-                    )}
-                    <p className="mt-0.5 text-xs font-medium text-stone-600">${item.price} each</p>
-                  </div>
 
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center rounded-lg border border-stone-300 bg-white">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-stone-900">
+                          {item.name}
+                        </p>
+                        {item.variantLabel && (
+                          <span className="mt-0.5 inline-block rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                            {item.variantLabel}
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={() => updateCartQty(item.key, -1)}
-                        className="px-2.5 py-1 text-xs font-bold hover:bg-stone-100"
+                        onClick={() => removeFromCart(item.key)}
+                        aria-label={`Remove ${item.name} from cart`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-stone-400 transition hover:bg-rose-50 hover:text-rose-600"
                       >
-                        -
-                      </button>
-                      <span className="w-6 text-center text-xs font-semibold">{item.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateCartQty(item.key, 1)}
-                        className="px-2.5 py-1 text-xs font-bold hover:bg-stone-100"
-                      >
-                        +
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                    <span className="w-16 text-right font-bold text-stone-900">
-                      ${(Number(item.price) * item.quantity).toFixed(2)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeFromCart(item.key)}
-                      className="text-xs font-medium text-red-600 hover:underline"
-                    >
-                      ✕
-                    </button>
+
+                    <div className="mt-2.5 flex items-center justify-between">
+                      <div className="flex items-center rounded-lg border border-stone-200 bg-stone-50">
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.key, -1)}
+                          className="px-2.5 py-1 text-xs font-bold text-stone-700 hover:bg-stone-200/70"
+                        >
+                          -
+                        </button>
+                        <span className="w-6 text-center text-xs font-semibold text-stone-900">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.key, 1)}
+                          className="px-2.5 py-1 text-xs font-bold text-stone-700 hover:bg-stone-200/70"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="text-sm font-bold text-stone-900">
+                        ${(Number(item.price) * item.quantity).toFixed(2)}
+                      </span>
+                    </div>
                   </div>
                 </li>
               ))}

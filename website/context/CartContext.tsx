@@ -29,6 +29,7 @@ const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
@@ -40,11 +41,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setCart([]);
       }
     }
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem("hautecloth_cart", JSON.stringify(cart));
-  }, [cart]);
+  }, [cart, hydrated]);
 
   function addToCart(item: Omit<CartItem, "quantity">, qty = 1) {
     setCart((prev) => {
