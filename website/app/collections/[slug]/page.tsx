@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowUpDown, Check, Search, SlidersHorizontal, X } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
 import { ProductCard } from "@/components/ProductCard";
@@ -29,10 +29,15 @@ const SIZES = ["", "S", "M", "L", "XL"];
 
 function CollectionDetailContent() {
   const { slug } = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchParams.get("search") || "");
+
+  useEffect(() => {
+    setSearch(searchParams.get("search") || "");
+  }, [searchParams]);
   const [sizeFilter, setSizeFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [sort, setSort] = useState("");
