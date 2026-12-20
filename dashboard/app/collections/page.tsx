@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { adminGraphql } from "@/lib/graphql";
 
 
-//use the
+//use the propmt
 type Product = {
     id: string;
     name: string;
