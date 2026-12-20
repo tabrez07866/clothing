@@ -6,6 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Heart } from "lucide-react";
+import { CollectionSection } from "@/components/CollectionSection";
+
+type CollectionCard = {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string;
+  products: { id: string }[];
+};
 
 type Product = {
   id: string;
@@ -22,15 +31,11 @@ const SIZES = ["", "S", "M", "L", "XL"];
 export default function ShopPage() {
   const { addToCart: addItemToCart, openCart } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
-  const [customerName, setCustomerName] = useState("");
+  const [collections, setCollections] = useState<CollectionCard[]>([]);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [sizeFilter, setSizeFilter] = useState("");
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [sort, setSort] = useState("");
   const [desktopSlides, setDesktopSlides] = useState<string[]>([]);
   const [mobileSlides, setMobileSlides] = useState<string[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -48,20 +53,12 @@ export default function ShopPage() {
     }, 2200);
   }
 
-  async function loadProducts(searchValue = search, sizeValue = sizeFilter, categoryValue = categoryFilter, sortValue = sort) {
+  async function loadProducts() {
     try {
       setLoading(true);
       setError("");
       const data = await graphqlRequest<{ products: Product[] }>(
-        `query ($search: String, $size: String, $category: String,$sort:String) {
-          products(search: $search, size: $size,category: $category,sort:$sort) { id name price size stock imageUrl category { name } }
-        }`,
-        {
-          search: searchValue || undefined,
-          size: sizeValue || undefined,
-          category: categoryValue || undefined,
-          sort: sortValue || undefined,
-        }
+        `{ products { id name price size stock imageUrl category { name } } }`
       );
       setProducts(data.products);
     } catch (err) {
@@ -76,6 +73,12 @@ export default function ShopPage() {
     graphqlRequest<{ categories: { id: string; name: string }[] }>(
       `{ categories { id name } }`
     ).then((data) => setCategories(data.categories));
+
+    graphqlRequest<{ collections: CollectionCard[] }>(
+      `{ collections { id name slug imageUrl products { id } } }`
+    )
+      .then((data) => setCollections(data.collections || []))
+      .catch(() => {});
 
     graphqlRequest<{ shopMeta: { key: string; value: string }[] }>(
       `{ shopMeta(keys: ["banner_slider"]) { key value } }`
@@ -273,118 +276,112 @@ export default function ShopPage() {
           </section>
         )}
 
-        <div className="mb-4 flex flex-col gap-2.5 sm:mb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-          <div className="flex gap-2">
-            <input
-              placeholder="Your name"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              className="w-1/2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm shadow-xs outline-none transition focus:border-stone-900 sm:w-40"
-            />
-            <select
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value);
-                loadProducts(search, sizeFilter, categoryFilter, e.target.value);
-              }}
-              className="w-1/2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm shadow-xs outline-none transition focus:border-stone-900 sm:w-auto"
-            >
-              <option value="">Newest</option>
-              <option value="price_asc">Price: Low → High</option>
-              <option value="price_desc">Price: High → Low</option>
-            </select>
-          </div>
-
-          <input
-            placeholder="Search clothes..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              loadProducts(e.target.value, sizeFilter, categoryFilter);
-            }}
-            className="flex-1 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm shadow-xs outline-none transition focus:border-stone-900"
-          />
-
-          <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {SIZES.map((s) => (
-              <button
-                key={s || "all"}
-                onClick={() => {
-                  setSizeFilter(s);
-                  loadProducts(search, s, categoryFilter);
-                }}
-                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition sm:text-sm ${sizeFilter === s
-                    ? "bg-stone-900 text-white shadow-xs"
-                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-                  }`}
-              >
-                {s || "All Sizes"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-          <button
-            onClick={() => {
-              setCategoryFilter("");
-              loadProducts(search, sizeFilter, "");
-            }}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${categoryFilter === ""
-                ? "bg-amber-700 text-white shadow-xs"
-                : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-              }`}
-          >
-            All Categories
-          </button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                setCategoryFilter(c.name);
-                loadProducts(search, sizeFilter, c.name);
-              }}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${categoryFilter === c.name
-                  ? "bg-amber-700 text-white shadow-xs"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
-                }`}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-
-        {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
-        {status && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">{status}</p>}
-
-        {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="animate-pulse rounded-2xl border border-stone-200/80 bg-white p-3 sm:p-4"
-              >
-                <div className="mb-3 aspect-square w-full rounded-xl bg-stone-200/80" />
-                <div className="mb-2 flex gap-1.5">
-                  <div className="h-4 w-14 rounded-full bg-stone-200/80" />
-                  <div className="h-4 w-8 rounded-full bg-stone-200/80" />
-                </div>
-                <div className="h-5 w-3/4 rounded bg-stone-200/80" />
-                <div className="mt-2 flex items-center justify-between">
-                  <div className="h-6 w-16 rounded bg-stone-200/80" />
-                  <div className="h-4 w-12 rounded bg-stone-200/80" />
-                </div>
-                <div className="mt-3 h-9 w-full rounded-xl bg-stone-200/80 sm:mt-4 sm:h-10" />
+        {/* Shop by Collection */}
+        {collections.length > 0 && (
+          <section className="mb-10">
+            <div className="mb-4 flex items-end justify-between">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.2em] text-amber-800 uppercase">
+                  Curated Drops
+                </p>
+                <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900 sm:text-3xl">
+                  Shop by Collection
+                </h2>
               </div>
-            ))}
+              <Link
+                href="/collections"
+                className="text-sm font-semibold text-stone-800 transition hover:text-amber-800 hover:underline"
+              >
+                View All →
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {collections.slice(0, 4).map((col) => (
+                <Link
+                  key={col.id}
+                  href={`/collections/${col.slug}`}
+                  className="group relative overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                    {col.imageUrl ? (
+                      <img
+                        src={col.imageUrl}
+                        alt={col.name}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs text-stone-400">
+                        {col.name}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between p-3 sm:p-4">
+                    <h3 className="truncate font-[family-name:var(--font-display)] text-sm font-bold text-stone-900 sm:text-base">
+                      {col.name}
+                    </h3>
+                    <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600">
+                      {col.products.length}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Dynamic Best Sellers Row (managed from Dashboard) */}
+        <CollectionSection slug="best-sellers" />
+
+        {/* Featured Products Grid (Editorial Homepage) */}
+        <section>
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-amber-800 uppercase">
+                New Season
+              </p>
+              <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900 sm:text-3xl">
+                Featured Pieces
+              </h2>
+            </div>
+            <Link
+              href="/collections"
+              className="text-sm font-semibold text-stone-800 transition hover:text-amber-800 hover:underline"
+            >
+              Browse All Collections →
+            </Link>
           </div>
-        ) : products.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
-            No matching clothes found.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
-            {products.map((p) => {
+
+          {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+          {status && <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">{status}</p>}
+
+          {loading ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="animate-pulse rounded-2xl border border-stone-200/80 bg-white p-3 sm:p-4"
+                >
+                  <div className="mb-3 aspect-square w-full rounded-xl bg-stone-200/80" />
+                  <div className="mb-2 flex gap-1.5">
+                    <div className="h-4 w-14 rounded-full bg-stone-200/80" />
+                    <div className="h-4 w-8 rounded-full bg-stone-200/80" />
+                  </div>
+                  <div className="h-5 w-3/4 rounded bg-stone-200/80" />
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="h-6 w-16 rounded bg-stone-200/80" />
+                    <div className="h-4 w-12 rounded bg-stone-200/80" />
+                  </div>
+                  <div className="mt-3 h-9 w-full rounded-xl bg-stone-200/80 sm:mt-4 sm:h-10" />
+                </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-stone-500">
+              No products available yet.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {products.slice(0, 8).map((p) => {
               const isSaved = wishlistIds.includes(p.id);
               return (
                 <div
@@ -446,8 +443,9 @@ export default function ShopPage() {
                 </div>
               );
             })}
-          </div>
-        )}
+            </div>
+          )}
+        </section>
 
       </main>
 
