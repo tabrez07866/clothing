@@ -29,3 +29,7 @@ body {
     cursor: pointer;
   }
 }
+
+#nl-badge-frame {
+  display: none !important;
+}
