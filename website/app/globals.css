@@ -12,6 +12,10 @@
   --font-display: var(--font-playfair);
 }
 
+.nl-badge {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -23,6 +27,7 @@ body {
 }
 
 @layer base {
+
   button:not(:disabled),
   a,
   select {
