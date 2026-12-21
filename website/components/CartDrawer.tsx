@@ -190,7 +190,7 @@ export function CartDrawer() {
                     </div>
 
                     <div className="mt-2.5 flex items-center justify-between">
-                      <div className="flex items-center rounded-lg border border-stone-200 bg-stone-50">
+                      <div className="flex items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
                         <button
                           type="button"
                           onClick={() => updateCartQty(item.key, -1)}

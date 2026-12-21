@@ -2,8 +2,21 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import {
+    Check,
+    ChevronDown,
+    Copy,
+    Heart,
+    RotateCcw,
+    Share2,
+    ShieldCheck,
+    Truck,
+} from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
 import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
+import { Loader } from "@/components/Loader";
+import { CollectionSection } from "@/components/CollectionSection";
 import { trackEvent } from "@/lib/analytics";
 
 type Review = { id: string; authorName: string; rating: number; comment: string };
@@ -45,7 +58,13 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
     const [orderMsg, setOrderMsg] = useState("");
     const [buying, setBuying] = useState(false);
     const [addedMsg, setAddedMsg] = useState(false);
+    const [copiedLink, setCopiedLink] = useState(false);
+    const [copiedCode, setCopiedCode] = useState(false);
+    const [pincode, setPincode] = useState("");
+    const [deliveryMsg, setDeliveryMsg] = useState("");
+    const [openInfo, setOpenInfo] = useState<"fabric" | "shipping" | "fit" | null>("fabric");
     const { addToCart, openCart } = useCart();
+    const { isWishlisted, isToggling, toggleWishlist } = useWishlist();
 
     useEffect(() => {
         async function fetchProduct() {
@@ -245,16 +264,71 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
         ? (product.reviews!.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1)
         : "5.0";
 
-    return (
-        <main className="w-full px-4 py-6 sm:px-8 sm:py-10 lg:px-14">
-            <Link href="/" className="inline-block text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline">
-                ← Back to Store
-            </Link>
+    function handleShare() {
+        navigator.clipboard.writeText(window.location.href);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+    }
 
-            <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
+    function handlePincodeCheck(e: React.FormEvent) {
+        e.preventDefault();
+        if (pincode.trim().length < 4) {
+            setDeliveryMsg("Enter a valid postal / PIN code.");
+            return;
+        }
+        setDeliveryMsg("Estimated delivery in 2–4 business days · Free Express Shipping");
+    }
+
+    return (
+        <main className="w-full px-4 py-6 pb-24 sm:px-8 sm:py-10 md:pb-12 lg:px-14">
+            {/* Breadcrumb Navigation */}
+            <nav className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
+                <Link href="/" className="hover:text-stone-900 hover:underline">
+                    Home
+                </Link>
+                <span>/</span>
+                {product.category?.name ? (
+                    <>
+                        <Link
+                            href={`/collections/all?category=${encodeURIComponent(product.category.name)}`}
+                            className="hover:text-stone-900 hover:underline"
+                        >
+                            {product.category.name}
+                        </Link>
+                        <span>/</span>
+                    </>
+                ) : (
+                    <>
+                        <Link href="/collections/all" className="hover:text-stone-900 hover:underline">
+                            Shop All
+                        </Link>
+                        <span>/</span>
+                    </>
+                )}
+                <span className="truncate font-medium text-stone-800">{product.name}</span>
+            </nav>
+
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
                 {/* LEFT: 1:1 Image Gallery + Thumbnails */}
-                <div>
+                <div className="md:sticky md:top-24 md:self-start">
                     <div className="relative overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                        <button
+                            type="button"
+                            onClick={() => toggleWishlist(product)}
+                            disabled={isToggling(product.id)}
+                            aria-label={isWishlisted(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+                            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur-xs transition hover:scale-105 hover:bg-white disabled:cursor-wait"
+                        >
+                            {isToggling(product.id) ? (
+                                <Loader size="sm" />
+                            ) : (
+                                <Heart
+                                    className={`h-4 w-4 transition ${
+                                        isWishlisted(product.id) ? "fill-rose-500 text-rose-500" : "text-stone-600"
+                                    }`}
+                                />
+                            )}
+                        </button>
                         {activeImage ? (
                             <img
                                 src={activeImage}
@@ -307,14 +381,25 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 {/* RIGHT: Product Info & Actions */}
                 <div className="flex flex-col">
                     <div className="flex items-start justify-between gap-4">
-                        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900 sm:text-3xl">
-                            {product.name}
-                        </h1>
-                        {product.category && (
-                            <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-                                {product.category.name}
-                            </span>
-                        )}
+                        <div>
+                            {product.category && (
+                                <span className="mb-2 inline-block rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
+                                    {product.category.name}
+                                </span>
+                            )}
+                            <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900 sm:text-3xl">
+                                {product.name}
+                            </h1>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleShare}
+                            aria-label="Share product"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-900"
+                        >
+                            {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
+                            <span>{copiedLink ? "Copied" : "Share"}</span>
+                        </button>
                     </div>
 
                     <div className="mt-2 flex items-center gap-2 text-sm text-stone-600">
@@ -383,7 +468,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                         <div className="flex flex-wrap items-center gap-4">
                             <div className="flex items-center gap-2">
                                 <span className="text-sm font-medium text-stone-700">Qty:</span>
-                                <div className="flex items-center rounded-lg border border-stone-300 bg-white">
+                                <div className="flex items-center overflow-hidden rounded-lg border border-stone-300 bg-white">
                                     <button
                                         type="button"
                                         onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -429,16 +514,135 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                                 {orderMsg}
                             </p>
                         )}
+
+                        {/* Delivery Pincode Checker */}
+                        <form
+                            onSubmit={handlePincodeCheck}
+                            className="rounded-2xl border border-stone-200 bg-white p-4"
+                        >
+                            <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-800">
+                                <Truck className="h-4 w-4 text-amber-700" />
+                                Check Delivery &amp; Express Shipping
+                            </p>
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="Enter PIN / ZIP code"
+                                    value={pincode}
+                                    onChange={(e) => setPincode(e.target.value)}
+                                    className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs outline-none focus:border-stone-900 focus:bg-white"
+                                />
+                                <button
+                                    type="submit"
+                                    className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                                >
+                                    Check
+                                </button>
+                            </div>
+                            {deliveryMsg && (
+                                <p className="mt-2 text-xs font-medium text-emerald-700">{deliveryMsg}</p>
+                            )}
+                        </form>
+
+                        {/* Exclusive Offers */}
+                        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4">
+                            <p className="text-xs font-bold tracking-wider text-amber-900 uppercase">
+                                Exclusive Store Offers
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-xs">
+                                <div>
+                                    <p className="font-semibold text-stone-900">Extra 15% Off First Order</p>
+                                    <p className="text-[11px] text-stone-500">Use code HAUTE15 at checkout</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText("HAUTE15");
+                                        setCopiedCode(true);
+                                        setTimeout(() => setCopiedCode(false), 2000);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-amber-300"
+                                >
+                                    {copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                                    {copiedCode ? "Copied" : "HAUTE15"}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Trust Badges */}
+                        <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[11px] text-stone-600">
+                            <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                                <Truck className="mx-auto mb-1 h-4 w-4 text-amber-700" />
+                                Free Shipping
+                            </div>
+                            <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                                <RotateCcw className="mx-auto mb-1 h-4 w-4 text-amber-700" />
+                                7-Day Returns
+                            </div>
+                            <div className="rounded-xl border border-stone-200 bg-white p-2.5">
+                                <ShieldCheck className="mx-auto mb-1 h-4 w-4 text-amber-700" />
+                                Quality Checked
+                            </div>
+                        </div>
+
+                        {/* Accordion Details */}
+                        <div className="divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white">
+                            {[
+                                {
+                                    key: "fabric" as const,
+                                    title: "Fabric & Care",
+                                    body: "Crafted from breathable, quality-checked textiles. Machine wash cold with similar colors, tumble dry low, and iron on low heat.",
+                                },
+                                {
+                                    key: "fit" as const,
+                                    title: "Size & Fit Guide",
+                                    body: `True-to-size modern tailored fit. Default displayed size: ${product.size}. Select your preferred option above.`,
+                                },
+                                {
+                                    key: "shipping" as const,
+                                    title: "Shipping & 7-Day Returns",
+                                    body: "Express dispatch within 24 hours. Easy 7-day returns and size exchanges on unworn items with tags intact.",
+                                },
+                            ].map((item) => {
+                                const open = openInfo === item.key;
+                                return (
+                                    <div key={item.key}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setOpenInfo(open ? null : item.key)}
+                                            className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-stone-900 sm:text-sm"
+                                        >
+                                            <span>{item.title}</span>
+                                            <ChevronDown
+                                                className={`h-4 w-4 text-stone-500 transition-transform ${
+                                                    open ? "rotate-180" : ""
+                                                }`}
+                                            />
+                                        </button>
+                                        {open && (
+                                            <p className="px-4 pb-3 text-xs leading-relaxed text-stone-600">
+                                                {item.body}
+                                            </p>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <section id="reviews" className="mt-12 border-t border-stone-200 pt-8">
-                <h2 className="mb-4 text-lg font-bold">
-                    Reviews ({product.reviews?.length || 0})
+            {/* You May Also Like */}
+            <div className="mt-14 border-t border-stone-200 pt-4">
+                <CollectionSection slug="best-sellers" />
+            </div>
+
+            <section id="reviews" className="mt-10 border-t border-stone-200 pt-8">
+                <h2 className="mb-4 font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900">
+                    Customer Reviews ({product.reviews?.length || 0})
                 </h2>
 
-                <form onSubmit={submitReview} className="mb-6 flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+                <form onSubmit={submitReview} className="mb-6 flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
                     <div className="flex gap-2">
                         <input
                             placeholder="Your name"
@@ -491,6 +695,32 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                     </ul>
                 )}
             </section>
+
+            {/* Sticky Mobile Bottom Bar */}
+            <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-stone-200 bg-white/95 px-4 py-3 backdrop-blur-md md:hidden">
+                <div className="mr-1">
+                    <p className="text-[10px] font-medium text-stone-500">Price</p>
+                    <p className="text-base font-bold text-stone-900">${displayPrice}</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    disabled={displayStock <= 0}
+                    className={`flex-1 rounded-xl py-2.5 text-xs font-semibold text-white uppercase ${
+                        addedMsg ? "bg-emerald-600" : "bg-stone-900 disabled:bg-stone-300"
+                    }`}
+                >
+                    {displayStock <= 0 ? "Sold Out" : addedMsg ? "Added ✓" : "Add to Cart"}
+                </button>
+                <button
+                    type="button"
+                    onClick={buyNow}
+                    disabled={buying || displayStock <= 0}
+                    className="flex-1 rounded-xl bg-amber-700 py-2.5 text-xs font-semibold text-white uppercase disabled:bg-amber-300"
+                >
+                    Buy Now
+                </button>
+            </div>
         </main>
     );
 }
