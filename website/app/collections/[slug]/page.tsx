@@ -5,24 +5,14 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpDown, Check, Search, SlidersHorizontal, X } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
-import { ProductCard } from "@/components/ProductCard";
+import { ProductCard, type ProductCardData } from "@/components/ProductCard";
+import { Loader } from "@/components/Loader";
 
-type Product = {
-  id: string;
-  name: string;
-  price: string;
-  size: string;
-  stock: number;
-  imageUrl: string;
-  category?: { name: string } | null;
-};
-
-type Collection = {
+type CollectionMeta = {
   id: string;
   name: string;
   description: string;
   imageUrl: string;
-  products: Product[];
 };
 
 const SIZES = ["", "S", "M", "L", "XL"];
@@ -32,15 +22,21 @@ function CollectionDetailContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [collection, setCollection] = useState<Collection | null>(null);
-  const [loading, setLoading] = useState(true);
+
+  const [collectionMeta, setCollectionMeta] = useState<CollectionMeta | null>(null);
+  const [products, setProducts] = useState<ProductCardData[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [loadingMeta, setLoadingMeta] = useState(true);
+  const [filtering, setFiltering] = useState(true);
+  const [mobileSheet, setMobileSheet] = useState<"filter" | "sort" | null>(null);
 
   const search = searchParams.get("search") || "";
   const sizeFilter = searchParams.get("size") || "";
   const categoryFilter = searchParams.get("category") || "";
   const sort = searchParams.get("sort") || "";
   const inStockOnly = searchParams.get("inStock") === "1";
-  const [mobileSheet, setMobileSheet] = useState<"filter" | "sort" | null>(null);
+  const minPrice = searchParams.get("minPrice") || "";
+  const maxPrice = searchParams.get("maxPrice") || "";
 
   function setFilterParam(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -67,39 +63,110 @@ function CollectionDetailContent() {
   function setInStockOnly(val: boolean) {
     setFilterParam({ inStock: val ? "1" : null });
   }
+  function setPriceRange(min: string, max: string) {
+    setFilterParam({ minPrice: min || null, maxPrice: max || null });
+  }
+  function clearAllFilters() {
+    router.replace(pathname, { scroll: false });
+  }
 
+  // Load collection metadata + available categories once per slug
   useEffect(() => {
-    if (slug === "all") {
-      graphqlRequest<{ products: Product[] }>(
-        `{ products { id name price size stock imageUrl category { name } } }`
-      )
-        .then((data) =>
-          setCollection({
+    let cancelled = false;
+    setLoadingMeta(true);
+
+    const metaPromise =
+      slug === "all"
+        ? Promise.resolve({
             id: "all",
             name: "All Products",
             description: "Explore every piece in our store with filters, sizes, and sorting.",
             imageUrl: "",
-            products: data.products || [],
           })
-        )
-        .finally(() => setLoading(false));
-      return;
-    }
+        : graphqlRequest<{ collection: CollectionMeta | null }>(
+            `query ($slug: String!) {
+              collection(slug: $slug) { id name description imageUrl }
+            }`,
+            { slug }
+          ).then((d) => d.collection);
 
-    graphqlRequest<{ collection: Collection | null }>(
-      `query ($slug: String!) {
-        collection(slug: $slug) {
-          id name description imageUrl
-          products { id name price size stock imageUrl category { name } }
-        }
-      }`,
-      { slug }
+    const catPromise = graphqlRequest<{ categories: { name: string }[] }>(
+      `{ categories { name } }`
     )
-      .then((data) => setCollection(data.collection))
-      .finally(() => setLoading(false));
+      .then((d) => (d.categories || []).map((c) => c.name))
+      .catch(() => [] as string[]);
+
+    Promise.all([metaPromise, catPromise])
+      .then(([meta, cats]) => {
+        if (cancelled) return;
+        setCollectionMeta(meta);
+        setCategories(cats);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMeta(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
-  if (loading) {
+  // Fetch filtered & sorted products from backend whenever URL filters change
+  useEffect(() => {
+    let cancelled = false;
+    setFiltering(true);
+
+    graphqlRequest<{ collectionProducts: ProductCardData[] }>(
+      `query (
+        $slug: String!,
+        $search: String,
+        $size: String,
+        $category: String,
+        $minPrice: Float,
+        $maxPrice: Float,
+        $inStockOnly: Boolean,
+        $sort: String
+      ) {
+        collectionProducts(
+          slug: $slug,
+          search: $search,
+          size: $size,
+          category: $category,
+          minPrice: $minPrice,
+          maxPrice: $maxPrice,
+          inStockOnly: $inStockOnly,
+          sort: $sort
+        ) {
+          id name price size stock imageUrl category { name }
+        }
+      }`,
+      {
+        slug,
+        search: search || undefined,
+        size: sizeFilter || undefined,
+        category: categoryFilter || undefined,
+        minPrice: minPrice ? Number(minPrice) : undefined,
+        maxPrice: maxPrice ? Number(maxPrice) : undefined,
+        inStockOnly: inStockOnly || undefined,
+        sort: sort || undefined,
+      }
+    )
+      .then((data) => {
+        if (!cancelled) setProducts(data.collectionProducts || []);
+      })
+      .catch(() => {
+        if (!cancelled) setProducts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setFiltering(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, search, sizeFilter, categoryFilter, minPrice, maxPrice, inStockOnly, sort]);
+
+  if (loadingMeta) {
     return (
       <main className="w-full px-4 py-10 sm:px-8 lg:px-14">
         <div className="h-52 animate-pulse rounded-2xl bg-stone-200" />
@@ -112,7 +179,7 @@ function CollectionDetailContent() {
     );
   }
 
-  if (!collection) {
+  if (!collectionMeta) {
     return (
       <main className="w-full px-4 py-16 text-center sm:px-8 lg:px-14">
         <h1 className="text-2xl font-bold">Collection not found</h1>
@@ -123,61 +190,37 @@ function CollectionDetailContent() {
     );
   }
 
-  const availableCategories = Array.from(
-    new Set(
-      collection.products
-        .map((p) => p.category?.name)
-        .filter((name): name is string => Boolean(name))
-    )
-  );
-
-  const filteredProducts = collection.products
-    .filter((p) => {
-      if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
-      if (sizeFilter && p.size.toUpperCase() !== sizeFilter.toUpperCase()) return false;
-      if (categoryFilter && p.category?.name !== categoryFilter) return false;
-      if (inStockOnly && p.stock <= 0) return false;
-      return true;
-    })
-    .sort((a, b) => {
-      if (sort === "price_asc") return Number(a.price) - Number(b.price);
-      if (sort === "price_desc") return Number(b.price) - Number(a.price);
-      return 0;
-    });
-
   const activeFilterCount =
     (search ? 1 : 0) +
     (sizeFilter ? 1 : 0) +
     (categoryFilter ? 1 : 0) +
-    (inStockOnly ? 1 : 0);
+    (inStockOnly ? 1 : 0) +
+    (minPrice || maxPrice ? 1 : 0);
   const hasActiveFilter = activeFilterCount > 0 || Boolean(sort);
-
-  function clearAllFilters() {
-    router.replace(pathname, { scroll: false });
-  }
 
   return (
     <main className="w-full px-4 py-8 pb-20 sm:px-8 lg:px-14 lg:pb-12">
       {/* Collection Banner */}
       <div className="mb-8 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
-        {collection.imageUrl && (
+        {collectionMeta.imageUrl && (
           <img
-            src={collection.imageUrl}
-            alt={collection.name}
+            src={collectionMeta.imageUrl}
+            alt={collectionMeta.name}
             className="h-48 w-full object-cover sm:h-64"
           />
         )}
         <div className="flex flex-wrap items-end justify-between gap-3 p-6">
           <div>
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-stone-900">
-              {collection.name}
+              {collectionMeta.name}
             </h1>
-            {collection.description && (
-              <p className="mt-1.5 text-sm text-stone-600">{collection.description}</p>
+            {collectionMeta.description && (
+              <p className="mt-1.5 text-sm text-stone-600">{collectionMeta.description}</p>
             )}
           </div>
-          <span className="text-xs font-semibold text-stone-500 sm:text-sm">
-            {filteredProducts.length} of {collection.products.length} products
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 sm:text-sm">
+            {filtering && <Loader size="sm" />}
+            {products.length} {products.length === 1 ? "product" : "products"}
           </span>
         </div>
       </div>
@@ -186,7 +229,7 @@ function CollectionDetailContent() {
       <div className="relative mb-4 lg:hidden">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
         <input
-          placeholder={`Search in ${collection.name}...`}
+          placeholder={`Search in ${collectionMeta.name}...`}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-10 pr-3.5 text-sm shadow-xs outline-none transition focus:border-stone-900"
@@ -266,7 +309,7 @@ function CollectionDetailContent() {
             </label>
           </div>
 
-          {availableCategories.length > 0 && (
+          {categories.length > 0 && (
             <div className="border-t border-stone-100 pt-4">
               <p className="mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
                 Category
@@ -284,7 +327,7 @@ function CollectionDetailContent() {
                   <span>All Categories</span>
                   {categoryFilter === "" && <Check className="h-3.5 w-3.5" />}
                 </button>
-                {availableCategories.map((cat) => (
+                {categories.map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -324,6 +367,31 @@ function CollectionDetailContent() {
               ))}
             </div>
           </div>
+
+          <div className="border-t border-stone-100 pt-4">
+            <p className="mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
+              Price Range ($)
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={0}
+                placeholder="Min"
+                value={minPrice}
+                onChange={(e) => setPriceRange(e.target.value, maxPrice)}
+                className="w-1/2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 text-xs outline-none focus:border-stone-900 focus:bg-white"
+              />
+              <span className="text-xs text-stone-400">–</span>
+              <input
+                type="number"
+                min={0}
+                placeholder="Max"
+                value={maxPrice}
+                onChange={(e) => setPriceRange(minPrice, e.target.value)}
+                className="w-1/2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 text-xs outline-none focus:border-stone-900 focus:bg-white"
+              />
+            </div>
+          </div>
         </aside>
 
         {/* Right: Product Grid */}
@@ -335,6 +403,13 @@ function CollectionDetailContent() {
                 categoryFilter ? { key: "category", label: `Category: ${categoryFilter}`, clear: () => setCategoryFilter("") } : null,
                 sizeFilter ? { key: "size", label: `Size: ${sizeFilter}`, clear: () => setSizeFilter("") } : null,
                 inStockOnly ? { key: "inStock", label: "In Stock Only", clear: () => setInStockOnly(false) } : null,
+                minPrice || maxPrice
+                  ? {
+                      key: "price",
+                      label: `Price: $${minPrice || "0"} – $${maxPrice || "∞"}`,
+                      clear: () => setPriceRange("", ""),
+                    }
+                  : null,
                 sort
                   ? {
                       key: "sort",
@@ -365,7 +440,21 @@ function CollectionDetailContent() {
             </div>
           )}
 
-          {filteredProducts.length === 0 ? (
+          {filtering && products.length === 0 ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="animate-pulse rounded-2xl border border-stone-200/80 bg-white p-3 sm:p-4"
+                >
+                  <div className="mb-3 aspect-square w-full rounded-xl bg-stone-200/80" />
+                  <div className="h-4 w-3/4 rounded bg-stone-200/80" />
+                  <div className="mt-2 h-5 w-16 rounded bg-stone-200/80" />
+                  <div className="mt-3 h-9 w-full rounded-xl bg-stone-200/80" />
+                </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
               <p className="text-sm font-medium text-stone-600">
                 No matching products in this collection.
@@ -381,8 +470,8 @@ function CollectionDetailContent() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {filteredProducts.map((p) => (
+            <div className={`grid grid-cols-2 gap-4 sm:grid-cols-3 transition-opacity ${filtering ? "opacity-60" : "opacity-100"}`}>
+              {products.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
             </div>
@@ -484,7 +573,7 @@ function CollectionDetailContent() {
                 />
               </label>
 
-              {availableCategories.length > 0 && (
+              {categories.length > 0 && (
                 <div>
                   <p className="mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
                     Category
@@ -501,7 +590,7 @@ function CollectionDetailContent() {
                     >
                       All Categories
                     </button>
-                    {availableCategories.map((cat) => (
+                    {categories.map((cat) => (
                       <button
                         key={cat}
                         type="button"
@@ -541,6 +630,31 @@ function CollectionDetailContent() {
                 </div>
               </div>
 
+              <div>
+                <p className="mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
+                  Price Range ($)
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Min $"
+                    value={minPrice}
+                    onChange={(e) => setPriceRange(e.target.value, maxPrice)}
+                    className="w-1/2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm outline-none focus:border-stone-900 focus:bg-white"
+                  />
+                  <span className="text-xs text-stone-400">–</span>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Max $"
+                    value={maxPrice}
+                    onChange={(e) => setPriceRange(minPrice, e.target.value)}
+                    className="w-1/2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm outline-none focus:border-stone-900 focus:bg-white"
+                  />
+                </div>
+              </div>
+
               <div className="flex gap-3 pt-2">
                 {hasActiveFilter && (
                   <button
@@ -556,7 +670,7 @@ function CollectionDetailContent() {
                   onClick={() => setMobileSheet(null)}
                   className="flex-1 rounded-xl bg-stone-900 py-3 text-sm font-semibold text-white"
                 >
-                  Show {filteredProducts.length} Products
+                  Show {products.length} Products
                 </button>
               </div>
             </div>
