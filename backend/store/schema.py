@@ -3,6 +3,7 @@ import graphene
 from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
+from django.db import transaction
 from django.db.models import Sum
 from django.utils.text import slugify
 import math
@@ -230,11 +231,9 @@ class Query(graphene.ObjectType):
 
     def resolve_my_orders(root, info, customer_name=None):
         user = get_current_user(info)
-        if user:
-            return Order.objects.select_related("product").filter(user=user).order_by("-created_at")
-        if customer_name:
-            return Order.objects.select_related("product").filter(customer_name__iexact=customer_name).order_by("-created_at")
-        return []
+        if not user:
+            return []
+        return Order.objects.select_related("product").filter(user=user).order_by("-created_at")
     
     def resolve_stats(root,info):
         get_admin_user(info)
@@ -580,20 +579,21 @@ class CreateOrder(graphene.Mutation):
         user = get_current_user(info)
         if not user:
             raise Exception("Please log in to place an order")
-        product = Product.objects.get(pk=product_id)
-        if product.stock < 1:
-            raise Exception("Out of stock")
-        product.stock -= 1
-        product.save()
-        order = Order.objects.create(
-            product=product,
-            user=user,
-            customer_name=user.username if user else customer_name,
-            phone=phone,
-            shipping_address=shipping_address,
-            city=city,
-            pincode=pincode,
-        )
+        with transaction.atomic():
+            product = Product.objects.select_for_update().get(pk=product_id)
+            if product.stock < 1:
+                raise Exception("Out of stock")
+            product.stock -= 1
+            product.save()
+            order = Order.objects.create(
+                product=product,
+                user=user,
+                customer_name=(customer_name or user.username)[:120],
+                phone=(phone or "")[:20],
+                shipping_address=(shipping_address or "")[:500],
+                city=(city or "")[:80],
+                pincode=(pincode or "")[:20],
+            )
         return CreateOrder(order=order)
 
 
@@ -618,17 +618,27 @@ class CancelOrder(graphene.Mutation):
     order=graphene.Field(OrderType)
 
     def mutate(root,info,order_id):
-        order=Order.objects.select_related("product").get(pk=order_id)
-        if order.status =="Cancelled":
-            raise Exception("Order is already cancelled")
-        if order.status == "Delivered":
-            raise Exception("Cannot cancel a delivered order")
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Authentication required")
 
-        order.status="Cancelled"
-        order.save()
+        with transaction.atomic():
+            order=Order.objects.select_related("product").select_for_update().get(pk=order_id)
+            is_order_admin = user.is_staff and (
+                user.is_superuser or user.dashboard_menus.filter(key="orders").exists()
+            )
+            if order.user_id != user.id and not is_order_admin:
+                raise Exception("Permission denied")
+            if order.status =="Cancelled":
+                raise Exception("Order is already cancelled")
+            if order.status == "Delivered":
+                raise Exception("Cannot cancel a delivered order")
 
-        order.product.stock+=1
-        order.product.save()
+            order.status="Cancelled"
+            order.save()
+
+            order.product.stock+=1
+            order.product.save()
 
         return CancelOrder(order=order)
 
@@ -646,9 +656,9 @@ class AddReview(graphene.Mutation):
         product = Product.objects.get(pk=product_id)
         review = Review.objects.create(
             product=product,
-            author_name=author_name,
+            author_name=(author_name or "Guest").strip()[:80],
             rating=max(1, min(5, rating)),
-            comment=comment,
+            comment=(comment or "").strip()[:1000],
         )
         return AddReview(review=review)
 

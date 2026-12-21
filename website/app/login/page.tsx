@@ -47,10 +47,13 @@ function LoginContent() {
         localStorage.setItem("customer_username", data.customerLogin.username);
       }
       window.dispatchEvent(new Event("customer_auth_change"));
-      if (searchParams.get("next") == "checkout") {
+      const rawNext = searchParams.get("next") || searchParams.get("redirect") || "/";
+      const safeNext =
+        rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+      if (rawNext === "checkout") {
         openCart();
       }
-      router.push("/");
+      router.push(safeNext);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {

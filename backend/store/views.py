@@ -58,5 +58,19 @@ def upload_image(request):
     if not image_file:
         return JsonResponse({"error": "No file uploaded"}, status=400)
 
+    allowed_types = {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "image/avif",
+    }
+    if image_file.content_type not in allowed_types:
+        return JsonResponse({"error": "Only JPG, PNG, WEBP, GIF, or AVIF images are allowed"}, status=400)
+
+    max_bytes = 5 * 1024 * 1024
+    if image_file.size > max_bytes:
+        return JsonResponse({"error": "Image size must be 5 MB or less"}, status=400)
+
     result = cloudinary.uploader.upload(image_file, folder="cloths")
     return JsonResponse({"url": result["secure_url"]})

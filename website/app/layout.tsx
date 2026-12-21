@@ -131,7 +131,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   "query-input": "required name=search_term_string",
                 },
               },
-            ]),
+            ]).replace(/</g, "\\u003c"),
           }}
         />
         <CartProvider>
