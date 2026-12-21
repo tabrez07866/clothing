@@ -18,7 +18,7 @@ npm run dev
 ## 3. Admin Dashboard (Next.js — Port `3001`)
 ```powershell
 cd dashboard
-npm run dev -- -p 3001
+npm run dev --port 3001
 ```
 
 ---
