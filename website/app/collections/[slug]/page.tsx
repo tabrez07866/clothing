@@ -25,6 +25,10 @@ function CollectionDetailContent() {
 
   const [collectionMeta, setCollectionMeta] = useState<CollectionMeta | null>(null);
   const [products, setProducts] = useState<ProductCardData[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
+  const [hasPrev, setHasPrev] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [loadingMeta, setLoadingMeta] = useState(true);
   const [filtering, setFiltering] = useState(true);
@@ -37,15 +41,22 @@ function CollectionDetailContent() {
   const inStockOnly = searchParams.get("inStock") === "1";
   const minPrice = searchParams.get("minPrice") || "";
   const maxPrice = searchParams.get("maxPrice") || "";
+  const currentPage = Math.max(1, Number(searchParams.get("page") || "1") || 1);
 
-  function setFilterParam(updates: Record<string, string | null>) {
+  function setFilterParam(updates: Record<string, string | null>, resetPage = true) {
     const params = new URLSearchParams(searchParams.toString());
+    if (resetPage) params.delete("page");
     for (const [k, v] of Object.entries(updates)) {
       if (v) params.set(k, v);
       else params.delete(k);
     }
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  function setPage(nextPage: number) {
+    setFilterParam({ page: nextPage > 1 ? String(nextPage) : null }, false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function setSearch(val: string) {
@@ -111,12 +122,21 @@ function CollectionDetailContent() {
     };
   }, [slug]);
 
-  // Fetch filtered & sorted products from backend whenever URL filters change
+  // Fetch paginated, filtered & sorted products from backend whenever URL filters or page change
   useEffect(() => {
     let cancelled = false;
     setFiltering(true);
 
-    graphqlRequest<{ collectionProducts: ProductCardData[] }>(
+    graphqlRequest<{
+      paginatedCollectionProducts: {
+        items: ProductCardData[];
+        totalCount: number;
+        page: number;
+        totalPages: number;
+        hasNext: boolean;
+        hasPrev: boolean;
+      };
+    }>(
       `query (
         $slug: String!,
         $search: String,
@@ -125,9 +145,11 @@ function CollectionDetailContent() {
         $minPrice: Float,
         $maxPrice: Float,
         $inStockOnly: Boolean,
-        $sort: String
+        $sort: String,
+        $page: Int,
+        $perPage: Int
       ) {
-        collectionProducts(
+        paginatedCollectionProducts(
           slug: $slug,
           search: $search,
           size: $size,
@@ -135,9 +157,14 @@ function CollectionDetailContent() {
           minPrice: $minPrice,
           maxPrice: $maxPrice,
           inStockOnly: $inStockOnly,
-          sort: $sort
+          sort: $sort,
+          page: $page,
+          perPage: $perPage
         ) {
-          id name price size stock imageUrl category { name }
+          totalCount page totalPages hasNext hasPrev
+          items {
+            id name price size stock imageUrl category { name }
+          }
         }
       }`,
       {
@@ -149,13 +176,27 @@ function CollectionDetailContent() {
         maxPrice: maxPrice ? Number(maxPrice) : undefined,
         inStockOnly: inStockOnly || undefined,
         sort: sort || undefined,
+        page: currentPage,
+        perPage: 12,
       }
     )
       .then((data) => {
-        if (!cancelled) setProducts(data.collectionProducts || []);
+        if (cancelled) return;
+        const res = data.paginatedCollectionProducts;
+        setProducts(res?.items || []);
+        setTotalCount(res?.totalCount || 0);
+        setTotalPages(res?.totalPages || 1);
+        setHasNext(Boolean(res?.hasNext));
+        setHasPrev(Boolean(res?.hasPrev));
       })
       .catch(() => {
-        if (!cancelled) setProducts([]);
+        if (!cancelled) {
+          setProducts([]);
+          setTotalCount(0);
+          setTotalPages(1);
+          setHasNext(false);
+          setHasPrev(false);
+        }
       })
       .finally(() => {
         if (!cancelled) setFiltering(false);
@@ -164,7 +205,7 @@ function CollectionDetailContent() {
     return () => {
       cancelled = true;
     };
-  }, [slug, search, sizeFilter, categoryFilter, minPrice, maxPrice, inStockOnly, sort]);
+  }, [slug, search, sizeFilter, categoryFilter, minPrice, maxPrice, inStockOnly, sort, currentPage]);
 
   if (loadingMeta) {
     return (
@@ -220,7 +261,7 @@ function CollectionDetailContent() {
           </div>
           <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 sm:text-sm">
             {filtering && <Loader size="sm" />}
-            {products.length} {products.length === 1 ? "product" : "products"}
+            {totalCount} {totalCount === 1 ? "product" : "products"}
           </span>
         </div>
       </div>
@@ -470,11 +511,53 @@ function CollectionDetailContent() {
               )}
             </div>
           ) : (
-            <div className={`grid grid-cols-2 gap-4 sm:grid-cols-3 transition-opacity ${filtering ? "opacity-60" : "opacity-100"}`}>
-              {products.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
+            <>
+              <div className={`grid grid-cols-2 gap-4 sm:grid-cols-3 transition-opacity ${filtering ? "opacity-60" : "opacity-100"}`}>
+                {products.map((p) => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-6">
+                  <p className="text-xs font-medium text-stone-500">
+                    Page {currentPage} of {totalPages} ({totalCount} products)
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!hasPrev}
+                      onClick={() => setPage(currentPage - 1)}
+                      className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:border-stone-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => setPage(pageNum)}
+                        className={`h-8 min-w-8 rounded-xl px-2.5 text-xs font-semibold transition ${
+                          pageNum === currentPage
+                            ? "bg-stone-900 text-white"
+                            : "border border-stone-200 bg-white text-stone-700 hover:border-stone-900"
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={!hasNext}
+                      onClick={() => setPage(currentPage + 1)}
+                      className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:border-stone-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -670,7 +753,7 @@ function CollectionDetailContent() {
                   onClick={() => setMobileSheet(null)}
                   className="flex-1 rounded-xl bg-stone-900 py-3 text-sm font-semibold text-white"
                 >
-                  Show {products.length} Products
+                  Show {totalCount} Products
                 </button>
               </div>
             </div>

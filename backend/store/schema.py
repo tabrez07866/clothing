@@ -5,6 +5,7 @@ from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db.models import Sum
 from django.utils.text import slugify
+import math
 from .models import (
     Category,
     Product,
@@ -83,6 +84,14 @@ class StatsType(graphene.ObjectType):
     total_products=graphene.Int()
     total_orders=graphene.Int()
     total_revenue=graphene.Float()
+
+class PaginatedProductsType(graphene.ObjectType):
+    items = graphene.List(ProductType)
+    total_count = graphene.Int()
+    page = graphene.Int()
+    total_pages = graphene.Int()
+    has_next = graphene.Boolean()
+    has_prev = graphene.Boolean()
 
 class UserType(DjangoObjectType):
     class Meta:
@@ -350,6 +359,80 @@ class Query(graphene.ObjectType):
             qs = qs.order_by("-id")
 
         return qs
+
+    paginated_collection_products = graphene.Field(
+        PaginatedProductsType,
+        slug=graphene.String(required=True),
+        search=graphene.String(required=False),
+        size=graphene.String(required=False),
+        category=graphene.String(required=False),
+        min_price=graphene.Float(required=False),
+        max_price=graphene.Float(required=False),
+        in_stock_only=graphene.Boolean(required=False),
+        sort=graphene.String(required=False),
+        page=graphene.Int(required=False),
+        per_page=graphene.Int(required=False),
+    )
+
+    def resolve_paginated_collection_products(
+        root,
+        info,
+        slug,
+        search=None,
+        size=None,
+        category=None,
+        min_price=None,
+        max_price=None,
+        in_stock_only=False,
+        sort=None,
+        page=1,
+        per_page=12,
+    ):
+        if slug=="all":
+            qs = Product.objects.select_related("category").all()
+        else:
+            col = Collection.objects.filter(slug=slug,is_active=True).first()
+            if not col:
+                return PaginatedProductsType(
+                    items=[],total_count=0,page=1,total_pages=1,has_next=False,has_prev=False
+                )
+            qs=col.products.select_related("category").all()
+
+        if search:
+            qs = qs.filter(name__icontains=search)
+        if size:
+            qs = qs.filter(size__iexact=size)
+        if category:
+            qs = qs.filter(category__name__iexact=category)
+        if min_price is not None:
+            qs = qs.filter(price__gte=Decimal(str(min_price)))
+        if max_price is not None:
+            qs = qs.filter(price__lte=Decimal(str(max_price)))
+        if in_stock_only:
+            qs = qs.filter(stock__gt=0)
+
+        if sort == "price_asc":
+            qs = qs.order_by("price")
+        elif sort == "price_desc":
+            qs = qs.order_by("-price")
+        else:
+            qs = qs.order_by("-id")
+
+        page = max(1, page or 1)
+        per_page = max(1, min(per_page or 12, 48))
+        total_count = qs.count()
+        total_pages = max(1, math.ceil(total_count / per_page))
+        start = (page - 1) * per_page
+        items = qs[start : start + per_page]
+
+        return PaginatedProductsType(
+            items=items,
+            total_count=total_count,
+            page=page,
+            total_pages=total_pages,
+            has_next=page<total_pages,
+            has_prev=page > 1,
+        )
 
 # ====================================================================
 # MUTATIONS (Write operations: Create / Update / Delete / Login)
