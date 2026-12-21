@@ -18,7 +18,7 @@ const PROMO_DEALS = [
     badge: "Under $45",
     image:
       "https://res.cloudinary.com/dfhsv9xui/image/upload/v1797191986/cloths/rpakedkixihazbtym6rc.png",
-    href: "/collections/all?search=shirt",
+    href: "/collections/all?search=shirt&maxPrice=45",
   },
   {
     title: "Wide Trousers",
@@ -53,7 +53,7 @@ const PROMO_DEALS = [
     badge: "Under $50",
     image:
       "https://res.cloudinary.com/dfhsv9xui/image/upload/v1797192012/cloths/ascxkmxrmufaiyflemjs.png",
-    href: "/collections/all",
+    href: "/collections/all?maxPrice=50",
   },
   {
     title: "Everyday Tees",
