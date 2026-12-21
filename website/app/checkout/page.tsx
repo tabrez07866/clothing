@@ -19,6 +19,17 @@ export default function CheckoutPage() {
     const [pincode, setPincode] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [couponInput, setCouponInput] = useState("");
+    const [couponLoading, setCouponLoading] = useState(false);
+    const [couponError, setCouponError] = useState("");
+    const [appliedCoupon, setAppliedCoupon] = useState<{
+        code: string;
+        discountPercent: number;
+        discountAmount: number;
+        finalTotal: number;
+    } | null>(null);
+
+    const payableTotal = appliedCoupon ? appliedCoupon.finalTotal : total;
 
     useEffect(() => {
         const token = localStorage.getItem("customer_token");
@@ -29,6 +40,41 @@ export default function CheckoutPage() {
         const savedName = localStorage.getItem("customer_username");
         if (savedName) setFullName(savedName);
     }, [router]);
+
+    async function handleApplyCoupon() {
+        if (!couponInput.trim()) return;
+        try {
+            setCouponLoading(true);
+            setCouponError("");
+            const data = await graphqlRequest<{
+                validateCoupon: {
+                    valid: boolean;
+                    message: string;
+                    code: string;
+                    discountPercent: number;
+                    discountAmount: number;
+                    finalTotal: number;
+                };
+            }>(
+                `query ($code: String!, $subtotal: Float!) {
+                  validateCoupon(code: $code, subtotal: $subtotal) {
+                    valid message code discountPercent discountAmount finalTotal
+                  }
+                }`,
+                { code: couponInput.trim(), subtotal: total }
+            );
+            if (!data.validateCoupon.valid) {
+                setAppliedCoupon(null);
+                setCouponError(data.validateCoupon.message);
+                return;
+            }
+            setAppliedCoupon(data.validateCoupon);
+        } catch (err) {
+            setCouponError(err instanceof Error ? err.message : "Could not apply coupon");
+        } finally {
+            setCouponLoading(false);
+        }
+    }
 
     async function handlePlaceOrder(e: React.FormEvent) {
         e.preventDefault();
@@ -47,7 +93,8 @@ export default function CheckoutPage() {
               $phone: String,
               $shippingAddress: String,
               $city: String,
-              $pincode: String
+              $pincode: String,
+              $couponCode: String
             ) {
               createOrder(
                 productId: $productId,
@@ -55,7 +102,8 @@ export default function CheckoutPage() {
                 phone: $phone,
                 shippingAddress: $shippingAddress,
                 city: $city,
-                pincode: $pincode
+                pincode: $pincode,
+                couponCode: $couponCode
               ) {
                 order { id }
               }
@@ -67,6 +115,7 @@ export default function CheckoutPage() {
                             shippingAddress: address.trim(),
                             city: city.trim(),
                             pincode: pincode.trim(),
+                            couponCode: appliedCoupon?.code || "",
                         }
                     );
                 }
@@ -75,7 +124,8 @@ export default function CheckoutPage() {
             trackEvent("purchase", {
                 transaction_id: `ORD-${Date.now()}`,
                 currency: "USD",
-                value: total,
+                value: payableTotal,
+                coupon: appliedCoupon?.code || undefined,
                 items: cart.map((item) => ({
                     item_id: item.productId,
                     item_name: item.name,
@@ -186,7 +236,7 @@ export default function CheckoutPage() {
                                 <span>Placing Order...</span>
                             </>
                         ) : (
-                            `Place Order ($${total.toFixed(2)})`
+                            `Place Order ($${payableTotal.toFixed(2)})`
                         )}
                     </button>
                 </form>
@@ -225,9 +275,64 @@ export default function CheckoutPage() {
                             </li>
                         ))}
                     </ul>
-                    <div className="mt-4 flex justify-between border-t border-stone-200 pt-4 text-base font-bold text-stone-900">
-                        <span>Total</span>
-                        <span>${total.toFixed(2)}</span>
+                    {/* Promo Code Box */}
+                    <div className="mt-4 border-t border-stone-100 pt-4">
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                placeholder="Promo code"
+                                value={couponInput}
+                                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                                className="flex-1 rounded-xl border border-stone-200 px-3 py-2 text-xs font-medium uppercase focus:border-stone-900 focus:outline-none"
+                            />
+                            {appliedCoupon ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setAppliedCoupon(null);
+                                        setCouponInput("");
+                                        setCouponError("");
+                                    }}
+                                    className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+                                >
+                                    Remove
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleApplyCoupon}
+                                    disabled={couponLoading || !couponInput.trim()}
+                                    className="rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
+                                >
+                                    {couponLoading ? "..." : "Apply"}
+                                </button>
+                            )}
+                        </div>
+                        {couponError && (
+                            <p className="mt-1.5 text-xs text-red-600">{couponError}</p>
+                        )}
+                        {appliedCoupon && (
+                            <p className="mt-1.5 text-xs font-medium text-emerald-700">
+                                {appliedCoupon.code} applied ({appliedCoupon.discountPercent}% OFF)
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="mt-4 space-y-1.5 border-t border-stone-200 pt-4 text-sm">
+                        <div className="flex justify-between text-stone-600">
+                            <span>Subtotal</span>
+                            <span>${total.toFixed(2)}</span>
+                        </div>
+                        {appliedCoupon && (
+                            <div className="flex justify-between text-emerald-700">
+                                <span>Discount ({appliedCoupon.code})</span>
+                                <span>-${appliedCoupon.discountAmount.toFixed(2)}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between pt-1 text-base font-bold text-stone-900">
+                            <span>Total</span>
+                            <span>${payableTotal.toFixed(2)}</span>
+                        </div>
                     </div>
                 </aside>
             </div>

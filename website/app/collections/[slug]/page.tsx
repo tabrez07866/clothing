@@ -163,7 +163,7 @@ function CollectionDetailContent() {
         ) {
           totalCount page totalPages hasNext hasPrev
           items {
-            id name price size stock imageUrl category { name }
+            id name price compareAtPrice size stock imageUrl category { name }
           }
         }
       }`,

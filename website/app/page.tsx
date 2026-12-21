@@ -37,7 +37,7 @@ export default function ShopPage() {
       setLoading(true);
       setError("");
       const data = await graphqlRequest<{ products: ProductCardData[] }>(
-        `{ products { id name price size stock imageUrl category { name } } }`
+        `{ products { id name price compareAtPrice size stock imageUrl category { name } } }`
       );
       setProducts(data.products || []);
     } catch (err) {

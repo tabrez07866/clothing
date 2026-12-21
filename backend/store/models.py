@@ -1,9 +1,6 @@
 from django.db import models
 from django.conf import settings
-
-# Create your models here.
-
-from django.db import models
+from django.utils import timezone
 
 class Category(models.Model):
     name = models.CharField(max_length=80, unique=True)
@@ -11,10 +8,14 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+
 class Product(models.Model):
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True, default="")
     price = models.DecimalField(max_digits=8, decimal_places=2)
+    compare_at_price = models.DecimalField(
+        max_digits=8, decimal_places=2, null=True, blank=True
+    )
     size = models.CharField(max_length=10, default="M")
     stock = models.PositiveIntegerField(default=10)
     image_url=models.URLField(blank=True,default="")
@@ -34,6 +35,7 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+
 class Order(models.Model):
     product=models.ForeignKey(Product,on_delete=models.CASCADE)
     user=models.ForeignKey(
@@ -44,6 +46,9 @@ class Order(models.Model):
     shipping_address= models.TextField(blank=True,default="")
     city=models.CharField(max_length=80,blank=True,default="")
     pincode=models.CharField(max_length=20,blank=True,default="")
+    coupon_code = models.CharField(max_length=30, blank=True, default="")
+    discount_amount = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    final_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
     status = models.CharField(max_length=20,default="Pending")
     created_at=models.DateTimeField(auto_now_add=True)
 
@@ -96,6 +101,7 @@ class Attribute(models.Model):
         return self.name
 
 
+
 # 2. PRODUCT TYPE = Template for a kind of product 
 # (e.g. "Apparel" needs Size + Color; "Shoes" needs UK Size)
 
@@ -106,6 +112,7 @@ class ProductType(models.Model):
 
     def __str__(self):
         return self.name
+
 
 # 4. PRODUCT VARIANT = Each buyable version of that Product 
 # (its own SKU, price, stock, and options)
@@ -149,3 +156,32 @@ class Collection(models.Model):
     def __str__(self):
         return self.name
 
+
+
+
+class Coupon(models.Model):
+    code = models.CharField(max_length=30, unique=True)
+    discount_percent = models.PositiveIntegerField()
+    min_order_amount = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    used_count = models.PositiveIntegerField(default=0)
+    active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def is_valid_for(self, subtotal):
+        if not self.active:
+            return False, "Coupon is inactive"
+        if self.expires_at and timezone.now() > self.expires_at:
+            return False, "Coupon has expired"
+        if self.max_uses is not None and self.used_count >= self.max_uses:
+            return False, "Coupon usage limit reached"
+        if subtotal < self.min_order_amount:
+            return False, f"Minimum order amount is ${self.min_order_amount}"
+        return True, ""
+
+    def __str__(self):
+        return f"{self.code} ({self.discount_percent}% OFF)"

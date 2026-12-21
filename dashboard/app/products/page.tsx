@@ -10,6 +10,7 @@ type Product = {
   name: string;
   description?: string;
   price: string;
+  compareAtPrice?: string | null;
   size: string;
   stock: number;
   imageUrl: string;
@@ -35,6 +36,7 @@ function ProductsContent() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [compareAtPrice, setCompareAtPrice] = useState("");
   const [size, setSize] = useState("M");
   const [categoryId, setCategoryId] = useState("");
   const [imageUrl, setImageUrl] = useState(searchParams.get("imageUrl") || "");
@@ -58,7 +60,7 @@ function ProductsContent() {
   async function loadProducts() {
     const data = await adminGraphql<{ products: Product[]; categories: Category[] }>(`{
       categories { id name }
-      products { id name description price size stock imageUrl galleryImages category { id name } }
+      products { id name description price compareAtPrice size stock imageUrl galleryImages category { id name } }
     }`);
     setProducts(data.products || []);
     setCategories(data.categories || []);
@@ -119,6 +121,7 @@ function ProductsContent() {
     setName(p.name);
     setDescription(p.description || "");
     setPrice(String(p.price));
+    setCompareAtPrice(p.compareAtPrice ? String(p.compareAtPrice) : "");
     setSize(p.size || "M");
     setCategoryId(p.category?.id || "");
     setImageUrl(p.imageUrl || "");
@@ -132,6 +135,7 @@ function ProductsContent() {
     setName("");
     setDescription("");
     setPrice("");
+    setCompareAtPrice("");
     setSize("M");
     setCategoryId("");
     setImageUrl("");
@@ -146,14 +150,15 @@ function ProductsContent() {
       .map((u) => u.trim())
       .filter(Boolean);
     const allGallery = Array.from(new Set([...galleryUrls, ...extraFromText]));
+    const parsedCompare = compareAtPrice.trim() ? parseFloat(compareAtPrice) : 0;
     if (editingProductId) {
       await adminGraphql(
         `mutation (
-          $id: ID!, $name: String, $description: String, $price: Float, $size: String,
+          $id: ID!, $name: String, $description: String, $price: Float, $compareAtPrice: Float, $size: String,
           $categoryId: ID, $imageUrl: String, $galleryImages: [String]
         ) {
           updateProduct(
-            id: $id, name: $name, description: $description, price: $price, size: $size,
+            id: $id, name: $name, description: $description, price: $price, compareAtPrice: $compareAtPrice, size: $size,
             categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages
           ) { product { id } }
         }`,
@@ -162,6 +167,7 @@ function ProductsContent() {
           name,
           description,
           price: parseFloat(price),
+          compareAtPrice: isNaN(parsedCompare) ? 0 : parsedCompare,
           size,
           categoryId: categoryId || "",
           imageUrl,
@@ -170,8 +176,8 @@ function ProductsContent() {
       );
     } else {
       await adminGraphql(
-        `mutation ($name: String!, $description: String, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String, $galleryImages: [String]) {
-          createProduct(name: $name, description: $description, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages) {
+        `mutation ($name: String!, $description: String, $price: Float!, $compareAtPrice: Float, $size: String, $categoryId: ID, $imageUrl: String, $galleryImages: [String]) {
+          createProduct(name: $name, description: $description, price: $price, compareAtPrice: $compareAtPrice, size: $size, categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages) {
             product { id }
           }
         }`,
@@ -179,6 +185,7 @@ function ProductsContent() {
           name,
           description,
           price: parseFloat(price),
+          compareAtPrice: parsedCompare > 0 ? parsedCompare : null,
           size,
           categoryId: categoryId || null,
           imageUrl,
@@ -435,6 +442,15 @@ function ProductsContent() {
             onChange={(e) => setPrice(e.target.value)}
             required
             className="w-28 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+          />
+          <input
+            placeholder="Compare at ($)"
+            type="number"
+            step="0.01"
+            value={compareAtPrice}
+            onChange={(e) => setCompareAtPrice(e.target.value)}
+            title="Original price before discount (optional)"
+            className="w-32 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
           />
           <input
             placeholder="Image URL (optional)"

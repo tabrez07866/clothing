@@ -13,6 +13,7 @@ export type ProductCardData = {
   id: string;
   name: string;
   price: string;
+  compareAtPrice?: string | null;
   size?: string;
   stock: number;
   imageUrl?: string | null;
@@ -26,6 +27,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
 
   const saved = isWishlisted(product.id);
   const toggling = isToggling(product.id);
+  const priceNum = Number(product.price);
+  const compareNum = product.compareAtPrice ? Number(product.compareAtPrice) : 0;
+  const discountPct =
+    compareNum > priceNum ? Math.round(((compareNum - priceNum) / compareNum) * 100) : 0;
 
   function handleAdd() {
     if (product.stock <= 0) return;
@@ -57,6 +62,11 @@ export function ProductCard({ product }: { product: ProductCardData }) {
 
   return (
     <div className="group relative flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4">
+      {discountPct > 0 && (
+        <span className="absolute left-5 top-5 z-10 rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs sm:text-[11px]">
+          {discountPct}% OFF
+        </span>
+      )}
       <button
         type="button"
         onClick={() => toggleWishlist(product)}
@@ -102,10 +112,17 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <h3 className="line-clamp-1 font-[family-name:var(--font-display)] text-sm font-semibold text-stone-900 group-hover:underline sm:text-lg">
           {product.name}
         </h3>
-        <div className="mt-1 flex items-center justify-between">
-          <p className="text-base font-bold text-stone-900 sm:text-xl">
-            ${product.price}
-          </p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-1.5">
+            <p className="text-base font-bold text-stone-900 sm:text-xl">
+              ${product.price}
+            </p>
+            {discountPct > 0 && (
+              <span className="text-xs text-stone-400 line-through sm:text-sm">
+                ${product.compareAtPrice}
+              </span>
+            )}
+          </div>
           <p
             className={`text-[11px] font-medium sm:text-xs ${
               product.stock > 0 ? "text-emerald-700" : "text-red-500"

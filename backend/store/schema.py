@@ -5,6 +5,7 @@ from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db import transaction
 from django.db.models import Sum
+from django.utils.dateparse import parse_datetime
 from django.utils.text import slugify
 import math
 from .models import (
@@ -19,6 +20,7 @@ from .models import (
     ProductVariant,
     Wishlist,
     Collection,
+    Coupon,
 )
 
 signer = TimestampSigner()
@@ -63,13 +65,13 @@ def require_menu_access(info, menu_key):
 class ProductType(DjangoObjectType):
     class Meta:
         model = Product
-        fields = ("id", "name", "description", "price", "size", "stock","image_url","gallery_images","category", "reviews","product_type","variants")
+        fields = ("id", "name", "description", "price", "compare_at_price", "size", "stock","image_url","gallery_images","category", "reviews","product_type","variants")
 
 
 class OrderType(DjangoObjectType):
     class Meta:
         model = Order
-        fields = ("id", "product", "customer_name","phone","shipping_address","city","pincode", "status", "created_at")
+        fields = ("id", "product", "customer_name","phone","shipping_address","city","pincode", "coupon_code", "discount_amount", "final_price", "status", "created_at")
 
 class CategoryType(DjangoObjectType):
     class Meta:
@@ -159,6 +161,30 @@ class CollectionType(DjangoObjectType):
         )
 
 
+class CouponType(DjangoObjectType):
+    class Meta:
+        model = Coupon
+        fields = (
+            "id",
+            "code",
+            "discount_percent",
+            "min_order_amount",
+            "max_uses",
+            "used_count",
+            "active",
+            "expires_at",
+        )
+
+
+class CouponValidationType(graphene.ObjectType):
+    valid = graphene.Boolean()
+    message = graphene.String()
+    code = graphene.String()
+    discount_percent = graphene.Int()
+    discount_amount = graphene.Float()
+    final_total = graphene.Float()
+
+
 # ====================================================================
 # QUERIES (Read-only: called when Next.js sends `{ products ... }`)
 # ====================================================================
@@ -186,6 +212,50 @@ class Query(graphene.ObjectType):
     product = graphene.Field(ProductType, id=graphene.ID(required=True))
 
     orders = graphene.List(OrderType)
+    coupons = graphene.List(CouponType)
+    validate_coupon = graphene.Field(
+        CouponValidationType,
+        code=graphene.String(required=True),
+        subtotal=graphene.Float(required=True),
+    )
+
+    def resolve_coupons(root, info):
+        require_menu_access(info, "coupons")
+        return Coupon.objects.order_by("-id")
+
+    def resolve_validate_coupon(root, info, code, subtotal):
+        clean_code = code.strip().upper()
+        sub = Decimal(str(subtotal))
+        coupon = Coupon.objects.filter(code=clean_code).first()
+        if not coupon:
+            return CouponValidationType(
+                valid=False,
+                message="Invalid coupon code",
+                code=clean_code,
+                discount_percent=0,
+                discount_amount=0.0,
+                final_total=float(sub),
+            )
+        ok, msg = coupon.is_valid_for(sub)
+        if not ok:
+            return CouponValidationType(
+                valid=False,
+                message=msg,
+                code=clean_code,
+                discount_percent=0,
+                discount_amount=0.0,
+                final_total=float(sub),
+            )
+        discount = (sub * Decimal(coupon.discount_percent) / Decimal("100")).quantize(Decimal("0.01"))
+        final_total = max(Decimal("0.00"), sub - discount)
+        return CouponValidationType(
+            valid=True,
+            message=f"{coupon.discount_percent}% discount applied",
+            code=coupon.code,
+            discount_percent=coupon.discount_percent,
+            discount_amount=float(discount),
+            final_total=float(final_total),
+        )
 
     def resolve_shop_meta(root,info,keys=None,include_private=False):
         if include_private:
@@ -471,6 +541,7 @@ class CreateProduct(graphene.Mutation):
         name = graphene.String(required=True)
         description = graphene.String(required=False)
         price = graphene.Float(required=True)
+        compare_at_price = graphene.Float(required=False)
         size = graphene.String(required=False)
         stock = graphene.Int(required=False)
         category_id=graphene.ID(required=False)
@@ -479,12 +550,13 @@ class CreateProduct(graphene.Mutation):
 
     product = graphene.Field(ProductType)
 
-    def mutate(root, info, name, price, description="", size="M", stock=10, category_id=None, image_url="", gallery_images=None):
+    def mutate(root, info, name, price, compare_at_price=None, description="", size="M", stock=10, category_id=None, image_url="", gallery_images=None):
         require_menu_access(info, "products")
         product = Product.objects.create(
             name=name,
             description=description,
             price=Decimal(str(price)),
+            compare_at_price=Decimal(str(compare_at_price)) if compare_at_price is not None and compare_at_price > 0 else None,
             size=size,
             stock=stock,
             category_id=category_id or None,
@@ -515,6 +587,7 @@ class UpdateProduct(graphene.Mutation):
         category_id=graphene.ID(required=False)
         image_url=graphene.String(required=False)
         price=graphene.Float(required=False)
+        compare_at_price=graphene.Float(required=False)
         stock=graphene.Int(required=False)
         gallery_images=graphene.List(graphene.String, required=False)
 
@@ -530,6 +603,7 @@ class UpdateProduct(graphene.Mutation):
         category_id=None,
         image_url=None,
         price=None,
+        compare_at_price=None,
         stock=None,
         gallery_images=None,
     ):
@@ -548,6 +622,8 @@ class UpdateProduct(graphene.Mutation):
             product.image_url = image_url
         if price is not None:
             product.price = Decimal(str(price))
+        if compare_at_price is not None:
+            product.compare_at_price = Decimal(str(compare_at_price)) if compare_at_price > 0 else None
         if stock is not None:
             product.stock=stock
         if gallery_images is not None:
@@ -564,6 +640,7 @@ class CreateOrder(graphene.Mutation):
         shipping_address=graphene.String(required=False)
         city=graphene.String(required=False)
         pincode= graphene.String(required=False)
+        coupon_code = graphene.String(required=False)
 
     order = graphene.Field(OrderType)
 
@@ -575,6 +652,7 @@ class CreateOrder(graphene.Mutation):
             shipping_address="",
             city="",
             pincode="",
+            coupon_code="",
         ):
         user = get_current_user(info)
         if not user:
@@ -585,6 +663,25 @@ class CreateOrder(graphene.Mutation):
                 raise Exception("Out of stock")
             product.stock -= 1
             product.save()
+
+            discount_amount = Decimal("0.00")
+            applied_code = ""
+            clean_code = (coupon_code or "").strip().upper()
+            if clean_code:
+                coupon = Coupon.objects.select_for_update().filter(code=clean_code).first()
+                if not coupon:
+                    raise Exception("Invalid coupon code")
+                ok, msg = coupon.is_valid_for(product.price)
+                if not ok:
+                    raise Exception(msg)
+                discount_amount = (
+                    product.price * Decimal(coupon.discount_percent) / Decimal("100")
+                ).quantize(Decimal("0.01"))
+                coupon.used_count += 1
+                coupon.save()
+                applied_code = coupon.code
+
+            final_price = max(Decimal("0.00"), product.price - discount_amount)
             order = Order.objects.create(
                 product=product,
                 user=user,
@@ -593,6 +690,9 @@ class CreateOrder(graphene.Mutation):
                 shipping_address=(shipping_address or "")[:500],
                 city=(city or "")[:80],
                 pincode=(pincode or "")[:20],
+                coupon_code=applied_code,
+                discount_amount=discount_amount,
+                final_price=final_price,
             )
         return CreateOrder(order=order)
 
@@ -868,6 +968,68 @@ class DeleteCollection(graphene.Mutation):
         return DeleteCollection(ok=True)
 
 
+class CreateCoupon(graphene.Mutation):
+    class Arguments:
+        code = graphene.String(required=True)
+        discount_percent = graphene.Int(required=True)
+        min_order_amount = graphene.Float(required=False)
+        max_uses = graphene.Int(required=False)
+        expires_at = graphene.String(required=False)
+
+    coupon = graphene.Field(CouponType)
+
+    def mutate(
+        root,
+        info,
+        code,
+        discount_percent,
+        min_order_amount=0.0,
+        max_uses=None,
+        expires_at=None,
+    ):
+        require_menu_access(info, "coupons")
+        clean_code = code.strip().upper()
+        if not clean_code:
+            raise Exception("Coupon code is required")
+        if discount_percent < 1 or discount_percent > 90:
+            raise Exception("Discount percent must be between 1 and 90")
+        parsed_expiry = parse_datetime(expires_at) if expires_at else None
+        coupon = Coupon.objects.create(
+            code=clean_code,
+            discount_percent=discount_percent,
+            min_order_amount=Decimal(str(min_order_amount or 0)),
+            max_uses=max_uses if max_uses and max_uses > 0 else None,
+            expires_at=parsed_expiry,
+        )
+        return CreateCoupon(coupon=coupon)
+
+
+class ToggleCoupon(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+
+    coupon = graphene.Field(CouponType)
+
+    def mutate(root, info, id):
+        require_menu_access(info, "coupons")
+        coupon = Coupon.objects.get(pk=id)
+        coupon.active = not coupon.active
+        coupon.save()
+        return ToggleCoupon(coupon=coupon)
+
+
+class DeleteCoupon(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+
+    ok = graphene.Boolean()
+
+    def mutate(root, info, id):
+        require_menu_access(info, "coupons")
+        Coupon.objects.filter(pk=id).delete()
+        return DeleteCoupon(ok=True)
+
+
 
 
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
@@ -891,6 +1053,9 @@ class Mutation(graphene.ObjectType):
     create_collection = CreateCollection.Field()
     update_collection = UpdateCollection.Field()
     delete_collection = DeleteCollection.Field()
+    create_coupon = CreateCoupon.Field()
+    toggle_coupon = ToggleCoupon.Field()
+    delete_coupon = DeleteCoupon.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)

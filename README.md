@@ -85,12 +85,13 @@ erDiagram
 * **`Category`** (`name`): Groups products (e.g., Hoodies, Shirts).
 * **`Attribute`** (`name`): Reusable option names (`"Size"`, `"Color"`, `"Fabric"`).
 * **`ProductType`** (`name`, `attributes` M2M → `Attribute`): Template defining which attributes belong to a product type.
-* **`Product`** (`name`, `description`, `price`, `size`, `stock`, `image_url`, `gallery_images` JSONField, `category` FK, `product_type` FK): Core product record. `gallery_images` stores an array of extra gallery photo URLs for the PDP.
+* **`Product`** (`name`, `description`, `price`, `compare_at_price`, `size`, `stock`, `image_url`, `gallery_images` JSONField, `category` FK, `product_type` FK): Core product record. `compare_at_price` stores the original pre-sale price; `gallery_images` stores extra gallery photo URLs for the PDP.
 * **`ProductVariant`** (`product` FK with `related_name="variants"`, `sku` unique, `price`, `stock`, `attributes` JSONField): Buyable SKU combinations (`{"Color": "Black", "Size": "L"}`).
 * **`Collection`** (`name`, `slug` unique, `description`, `image_url`, `is_active`, `products` M2M → `Product`, `created_at`): Curated collections (e.g., `best-sellers`) managed from the dashboard.
+* **`Coupon`** (`code` unique, `discount_percent`, `min_order_amount`, `max_uses`, `used_count`, `active`, `expires_at`): Promo codes validated via `is_valid_for(subtotal)`.
 
 ### 2. Orders, Reviews & Wishlist
-* **`Order`** (`product` FK, `user` FK nullable, `customer_name`, `phone`, `shipping_address`, `city`, `pincode`, `status`, `created_at`): Stores each ordered item and shipping address.
+* **`Order`** (`product` FK, `user` FK nullable, `customer_name`, `phone`, `shipping_address`, `city`, `pincode`, `coupon_code`, `discount_amount`, `final_price`, `status`, `created_at`): Stores each ordered item, shipping address, and any applied coupon discount.
 * **`Review`** (`product` FK with `related_name="reviews"`, `author_name`, `rating`, `comment`, `created_at`): Shown on `/products/[id]` and used in `AggregateRating` JSON-LD.
 * **`Wishlist`** (`user` FK, `product` FK, `created_at`): `Meta.unique_together = ("user", "product")` prevents duplicate saves.
 
@@ -110,9 +111,28 @@ erDiagram
    * Returns `PaginatedProductsType` (`items`, `total_count`, `page`, `total_pages`, `has_next`, `has_prev`).
    * Supports `slug="all"` (entire catalog) or any active `Collection.slug`.
    * Filters in PostgreSQL (`icontains`, `iexact`, `price__gte`, `price__lte`, `stock__gt=0`), sorts (`price`, `-price`, `-id`), and slices `qs[start : start + per_page]` (default `per_page=12`, SQL `LIMIT`/`OFFSET`).
-3. **Atomic Order Mutations**:
-   * `CreateOrder` locks the product row with `transaction.atomic()` + `select_for_update()` before decrementing stock.
+3. **Atomic Order & Coupon Mutations**:
+   * `validate_coupon(code, subtotal)` checks `active`, `expires_at`, `max_uses`, and `min_order_amount`, returning `discount_amount` and `final_total`.
+   * `CreateOrder` locks both the product row and (if provided) the `Coupon` row with `transaction.atomic()` + `select_for_update()`, decrements stock, increments `coupon.used_count`, and saves `discount_amount` and `final_price` server-side.
    * `CancelOrder` verifies ownership/admin permission inside `transaction.atomic()` before restoring stock.
+
+---
+
+## How Storefront & Dashboard Workflows Work
+
+### 1. Adding & Editing Products (with Sale / Compare-At Pricing)
+1. Open **`/products`** in the Admin Dashboard (`http://localhost:3001/products`).
+2. Fill in **Product name**, **Price ($)** (current selling price), and optionally **Compare at ($)** (original higher price, e.g., Price `$39.00`, Compare at `$55.00`).
+3. Upload or paste the **Main Image URL**, add **+ Gallery Photos** (or newline-separated URLs) for the PDP carousel, choose **Size** and **Category**, and add a **Product Description**.
+4. Click **Add Product** (calls `createProduct`) or click **Edit** on any existing row to load it into the form and save via `updateProduct`.
+5. **How it renders on the website**: Whenever `compareAtPrice > price`, `ProductCard.tsx` automatically shows a **`X% OFF`** badge and crossed-out original price, and `ProductDetailClient.tsx` displays **`Save X%`** next to the price.
+
+### 2. Creating & Applying Promo Codes (Coupons)
+1. **Enable in Dashboard Sidebar (one-time):** In Django Admin (`/admin/` → **Dashboard menus**), add a menu item with `key = coupons`, `label = Coupons`, `route = /coupons` (or open `http://localhost:3001/coupons` directly as a superuser).
+2. **Create a Coupon (`/coupons`):** Enter a **Code** (auto-uppercased, e.g. `SAVE15`), **Discount %** (`1–90`), optional **Min Order ($)**, **Max Uses**, and **Expiry Date**, then click **Create Coupon** (`createCoupon`). You can toggle **Enable / Disable** (`toggleCoupon`) or **Delete** (`deleteCoupon`) anytime.
+3. **How Checkout Applies It (`/checkout`):**
+   * Customer enters the code in the **Promo code** box and clicks **Apply**, which calls `validateCoupon(code, subtotal)` to preview the discount and `finalTotal`.
+   * When clicking **Place Order**, `checkout/page.tsx` passes `couponCode` to `createOrder`, and the backend re-validates the coupon inside `transaction.atomic()` before creating the `Order` so client-side totals cannot be spoofed.
 
 ---
 
@@ -164,7 +184,7 @@ erDiagram
 | `/collections` | `website/app/collections/page.tsx` | Overview of **All Products** (`/collections/all`) and all curated collections |
 | `/collections/[slug]` | `website/app/collections/[slug]/page.tsx` | Backend-filtered, sorted, and paginated (12/page) catalog with URL-synced filters, removable chips, desktop sidebar, and mobile bottom sheet |
 | `/products/[id]` | `website/app/products/[id]/page.tsx` | SSR SEO PDP with sticky multi-image gallery + hover zoom + fullscreen lightbox, inline `AuthModal` wishlist, share menu (WhatsApp/X/Facebook/Copy), pincode check, variants, reviews |
-| `/checkout` | `website/app/checkout/page.tsx` | Shipping address form & order summary with product thumbnails |
+| `/checkout` | `website/app/checkout/page.tsx` | Shipping address form, promo code (`validateCoupon`) apply/remove, & order summary with product thumbnails |
 | `/wishlist` | `website/app/wishlist/page.tsx` | Saved items with shimmer loading, `<Loader />` remove button, and Move to Cart |
 | `/orders` | `website/app/orders/page.tsx` | Authenticated customer order history with thumbnails and cancellation |
 | `/login` | `website/app/login/page.tsx` | Customer Sign In / Sign Up (also available inline via `AuthModal` popup) |
@@ -174,7 +194,8 @@ erDiagram
 | Route | File | What it does |
 | :--- | :--- | :--- |
 | `/` | `dashboard/app/page.tsx` | Admin login & clickable store stats |
-| `/products` | `dashboard/app/products/page.tsx` | Create, **Edit** (name, description, price, size, category, main image, multi-image gallery), restock, delete products & variants |
+| `/products` | `dashboard/app/products/page.tsx` | Create, **Edit** (name, description, price, **compare-at price**, size, category, main image, multi-image gallery), restock, delete products & variants |
+| `/coupons` | `dashboard/app/coupons/page.tsx` | Create, enable/disable, and delete promo codes (`discountPercent`, `minOrderAmount`, `maxUses`, `expiresAt`) |
 | `/collections` | `dashboard/app/collections/page.tsx` | Create, edit, toggle active, and pick products for collections |
 | `/orders` | `dashboard/app/orders/page.tsx` | View orders with thumbnails, customer phone & shipping address, update status, cancel |
 | `/media` | `dashboard/app/media/page.tsx` | Upload images to Cloudinary, copy URLs, and **Delete** images from Cloudinary |

@@ -22,7 +22,7 @@ export function CollectionSection({ slug }: { slug: string }) {
       `query ($slug: String!) {
         collection(slug: $slug) {
           id name slug description
-          products { id name price size stock imageUrl category { name } }
+          products { id name price compareAtPrice size stock imageUrl category { name } }
         }
       }`,
       { slug }

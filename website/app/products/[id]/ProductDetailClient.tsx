@@ -40,6 +40,7 @@ export type Product = {
     name: string;
     description?: string;
     price: string;
+    compareAtPrice?: string | null;
     size: string;
     stock: number;
     imageUrl: string;
@@ -87,7 +88,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 const data = await graphqlRequest<{ product: Product }>(
                     `query ($id: ID!) { 
                         product(id: $id) { 
-                            id name description price size stock imageUrl galleryImages category { name }
+                            id name description price compareAtPrice size stock imageUrl galleryImages category { name }
                             reviews { id authorName rating comment} 
                             variants {id sku price stock attributes}
                            } 
@@ -613,7 +614,29 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                         </p>
                     </div>
 
-                    <p className="mt-4 text-3xl font-bold text-stone-900">${displayPrice}</p>
+                    {(() => {
+                        const priceNum = Number(displayPrice);
+                        const compareNum = product.compareAtPrice ? Number(product.compareAtPrice) : 0;
+                        const discountPct =
+                            compareNum > priceNum
+                                ? Math.round(((compareNum - priceNum) / compareNum) * 100)
+                                : 0;
+                        return (
+                            <div className="mt-4 flex flex-wrap items-baseline gap-3">
+                                <p className="text-3xl font-bold text-stone-900">${displayPrice}</p>
+                                {discountPct > 0 && (
+                                    <>
+                                        <span className="text-lg text-stone-400 line-through">
+                                            ${product.compareAtPrice}
+                                        </span>
+                                        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-700">
+                                            Save {discountPct}%
+                                        </span>
+                                    </>
+                                )}
+                            </div>
+                        );
+                    })()}
 
                     {product.description && (
                         <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-600">
