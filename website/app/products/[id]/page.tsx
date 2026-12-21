@@ -15,7 +15,7 @@ async function fetchProductServer(id: string): Promise<Product | null> {
       body: JSON.stringify({
         query: `query ($id: ID!) {
           product(id: $id) {
-            id name price size stock imageUrl category { name }
+            id name price size stock imageUrl galleryImages category { name }
             reviews { id authorName rating comment }
             variants { id sku price stock attributes }
           }

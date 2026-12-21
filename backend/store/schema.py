@@ -62,7 +62,7 @@ def require_menu_access(info, menu_key):
 class ProductType(DjangoObjectType):
     class Meta:
         model = Product
-        fields = ("id", "name", "price", "size", "stock","image_url","category", "reviews","product_type","variants")
+        fields = ("id", "name", "price", "size", "stock","image_url","gallery_images","category", "reviews","product_type","variants")
 
 
 class OrderType(DjangoObjectType):
@@ -475,12 +475,21 @@ class CreateProduct(graphene.Mutation):
         stock = graphene.Int(required=False)
         category_id=graphene.ID(required=False)
         image_url=graphene.String(required=False)
+        gallery_images=graphene.List(graphene.String, required=False)
 
     product = graphene.Field(ProductType)
 
-    def mutate(root, info, name, price, size="M", stock=10, category_id=None,image_url=""):
+    def mutate(root, info, name, price, size="M", stock=10, category_id=None, image_url="", gallery_images=None):
         require_menu_access(info, "products")
-        product = Product.objects.create(name=name, price=Decimal(str(price)), size=size, stock=stock, category_id=category_id or None, image_url=image_url)
+        product = Product.objects.create(
+            name=name,
+            price=Decimal(str(price)),
+            size=size,
+            stock=stock,
+            category_id=category_id or None,
+            image_url=image_url,
+            gallery_images=gallery_images or [],
+        )
         return CreateProduct(product=product)
 
 
@@ -499,19 +508,45 @@ class DeleteProduct(graphene.Mutation):
 class UpdateProduct(graphene.Mutation):
     class Arguments:
         id=graphene.ID(required=True)
+        name=graphene.String(required=False)
+        size=graphene.String(required=False)
+        category_id=graphene.ID(required=False)
+        image_url=graphene.String(required=False)
         price=graphene.Float(required=False)
         stock=graphene.Int(required=False)
+        gallery_images=graphene.List(graphene.String, required=False)
 
     product=graphene.Field(ProductType)
 
-    def mutate(root, info, id, price=None, stock=None):
+    def mutate(
+        root,
+        info,
+        id,
+        name=None,
+        size=None,
+        category_id=None,
+        image_url=None,
+        price=None,
+        stock=None,
+        gallery_images=None,
+    ):
         require_menu_access(info, "products")
         product=Product.objects.get(pk=id)
 
+        if name is not None:
+            product.name = name
+        if size is not None:
+            product.size = size
+        if category_id is not None:
+            product.category_id = category_id or None
+        if image_url is not None:
+            product.image_url = image_url
         if price is not None:
             product.price = Decimal(str(price))
         if stock is not None:
             product.stock=stock
+        if gallery_images is not None:
+            product.gallery_images = gallery_images
         product.save()
         return UpdateProduct(product=product)
 

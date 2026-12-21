@@ -17,6 +17,7 @@ class Product(models.Model):
     size = models.CharField(max_length=10, default="M")
     stock = models.PositiveIntegerField(default=10)
     image_url=models.URLField(blank=True,default="")
+    gallery_images=models.JSONField(default=list,blank=True)
     category = models.ForeignKey(
         Category,
         on_delete=models.SET_NULL,

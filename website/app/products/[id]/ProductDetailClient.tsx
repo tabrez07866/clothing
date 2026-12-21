@@ -5,17 +5,22 @@ import { Suspense, useEffect, useState } from "react";
 import {
     Check,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     Copy,
     Heart,
     RotateCcw,
     Share2,
     ShieldCheck,
     Truck,
+    X,
+    ZoomIn,
 } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { Loader } from "@/components/Loader";
+import { optimizeImage } from "@/lib/image";
 import { CollectionSection } from "@/components/CollectionSection";
 import { trackEvent } from "@/lib/analytics";
 
@@ -36,6 +41,7 @@ export type Product = {
     size: string;
     stock: number;
     imageUrl: string;
+    galleryImages?: string[] | string;
     category?: { name: string } | null;
     reviews?: Review[];
     variants?: Variant[];
@@ -54,6 +60,9 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
         initialProduct?.variants?.length ? initialProduct.variants[0] : null
     );
     const [imgIndex, setImgIndex] = useState(0);
+    const [isZoomed, setIsZoomed] = useState(false);
+    const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
+    const [lightboxOpen, setLightboxOpen] = useState(false);
     const [qty, setQty] = useState(1);
     const [orderMsg, setOrderMsg] = useState("");
     const [buying, setBuying] = useState(false);
@@ -74,7 +83,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 const data = await graphqlRequest<{ product: Product }>(
                     `query ($id: ID!) { 
                         product(id: $id) { 
-                            id name price size stock imageUrl category { name }
+                            id name price size stock imageUrl galleryImages category { name }
                             reviews { id authorName rating comment} 
                             variants {id sku price stock attributes}
                            } 
@@ -213,10 +222,27 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
             ? JSON.parse(selectedVariant.attributes)
             : selectedVariant.attributes
         : {};
-    const galleryImages: string[] = [
-        ...(product.imageUrl ? [product.imageUrl] : []),
-        ...(Array.isArray(variantAttrs?.images) ? variantAttrs.images : []),
-    ];
+    let productGallery: string[] = [];
+    if (Array.isArray(product.galleryImages)) {
+        productGallery = product.galleryImages;
+    } else if (typeof product.galleryImages === "string") {
+        try {
+            const parsed = JSON.parse(product.galleryImages);
+            if (Array.isArray(parsed)) productGallery = parsed;
+        } catch {
+            productGallery = [];
+        }
+    }
+
+    const galleryImages: string[] = Array.from(
+        new Set(
+            [
+                ...(product.imageUrl ? [product.imageUrl] : []),
+                ...productGallery,
+                ...(Array.isArray(variantAttrs?.images) ? variantAttrs.images : []),
+            ].filter(Boolean)
+        )
+    );
     const activeImage = galleryImages[imgIndex] || galleryImages[0] || "";
 
     const variantLabel = selectedVariant
@@ -263,6 +289,23 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
     const avgRating = reviewCount
         ? (product.reviews!.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1)
         : "5.0";
+
+    useEffect(() => {
+        if (!lightboxOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setLightboxOpen(false);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [lightboxOpen]);
+
+    function handleImageMouseMove(e: React.MouseEvent<HTMLDivElement>) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        setZoomPos({ x, y });
+        setIsZoomed(true);
+    }
 
     function handleShare() {
         navigator.clipboard.writeText(window.location.href);
@@ -311,10 +354,31 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
             <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
                 {/* LEFT: 1:1 Image Gallery + Thumbnails */}
                 <div className="md:sticky md:top-24 md:self-start">
-                    <div className="relative overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                    <div
+                        onMouseMove={handleImageMouseMove}
+                        onMouseLeave={() => setIsZoomed(false)}
+                        onClick={() => activeImage && setLightboxOpen(true)}
+                        className="relative cursor-zoom-in overflow-hidden rounded-2xl border border-stone-200 bg-white"
+                    >
+                        {activeImage && (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setLightboxOpen(true);
+                                }}
+                                aria-label="Zoom image"
+                                className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur-xs transition hover:scale-105 hover:bg-white"
+                            >
+                                <ZoomIn className="h-4 w-4" />
+                            </button>
+                        )}
                         <button
                             type="button"
-                            onClick={() => toggleWishlist(product)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                toggleWishlist(product);
+                            }}
                             disabled={isToggling(product.id)}
                             aria-label={isWishlisted(product.id) ? "Remove from wishlist" : "Add to wishlist"}
                             className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-sm backdrop-blur-xs transition hover:scale-105 hover:bg-white disabled:cursor-wait"
@@ -331,9 +395,14 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                         </button>
                         {activeImage ? (
                             <img
-                                src={activeImage}
+                                src={optimizeImage(activeImage, 1000)}
                                 alt={product.name}
-                                className="aspect-square w-full object-contain"
+                                style={{
+                                    transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
+                                }}
+                                className={`aspect-square w-full object-contain transition-transform duration-150 ${
+                                    isZoomed ? "md:scale-200" : "scale-100"
+                                }`}
                             />
                         ) : (
                             <div className="flex aspect-square w-full items-center justify-center bg-stone-100 text-sm text-stone-400">
@@ -341,18 +410,29 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                             </div>
                         )}
                         {galleryImages.length > 1 && (
+                            <span className="absolute bottom-3 right-3 rounded-full bg-stone-900/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+                                {imgIndex + 1} / {galleryImages.length}
+                            </span>
+                        )}
+                        {galleryImages.length > 1 && (
                             <>
                                 <button
                                     type="button"
-                                    onClick={() => setImgIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length)}
-                                    className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 px-3 py-1.5 text-lg shadow hover:bg-white"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setImgIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
+                                    }}
+                                    className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/85 px-3 py-1.5 text-lg shadow hover:bg-white"
                                 >
                                     ‹
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setImgIndex((prev) => (prev + 1) % galleryImages.length)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 px-3 py-1.5 text-lg shadow hover:bg-white"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setImgIndex((prev) => (prev + 1) % galleryImages.length);
+                                    }}
+                                    className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/85 px-3 py-1.5 text-lg shadow hover:bg-white"
                                 >
                                     ›
                                 </button>
@@ -371,7 +451,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                                         idx === imgIndex ? "border-stone-900" : "border-stone-200 opacity-70 hover:opacity-100"
                                     }`}
                                 >
-                                    <img src={img} alt="" className="h-full w-full object-contain" />
+                                    <img src={optimizeImage(img, 200)} alt="" className="h-full w-full object-contain" />
                                 </button>
                             ))}
                         </div>
@@ -721,6 +801,63 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                     Buy Now
                 </button>
             </div>
+
+            {/* Fullscreen Image Lightbox Modal */}
+            {lightboxOpen && activeImage && (
+                <div
+                    onClick={() => setLightboxOpen(false)}
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+                >
+                    <button
+                        type="button"
+                        onClick={() => setLightboxOpen(false)}
+                        aria-label="Close zoom"
+                        className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25"
+                    >
+                        <X className="h-5 w-5" />
+                    </button>
+
+                    {galleryImages.length > 1 && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setImgIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
+                            }}
+                            aria-label="Previous image"
+                            className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white transition hover:bg-white/25"
+                        >
+                            <ChevronLeft className="h-6 w-6" />
+                        </button>
+                    )}
+
+                    <img
+                        src={optimizeImage(activeImage, 1400)}
+                        alt={product.name}
+                        onClick={(e) => e.stopPropagation()}
+                        className="max-h-[85vh] max-w-[90vw] rounded-2xl bg-white object-contain shadow-2xl"
+                    />
+
+                    {galleryImages.length > 1 && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setImgIndex((prev) => (prev + 1) % galleryImages.length);
+                                }}
+                                aria-label="Next image"
+                                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white transition hover:bg-white/25"
+                            >
+                                <ChevronRight className="h-6 w-6" />
+                            </button>
+                            <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
+                                {imgIndex + 1} / {galleryImages.length}
+                            </span>
+                        </>
+                    )}
+                </div>
+            )}
         </main>
     );
 }

@@ -12,8 +12,20 @@ type Product = {
   size: string;
   stock: number;
   imageUrl: string;
-  category?: { name: string } | null;
+  galleryImages?: string[] | string;
+  category?: { id?: string; name: string } | null;
 };
+
+function parseGallery(val?: string[] | string | null): string[] {
+  if (!val) return [];
+  if (Array.isArray(val)) return val;
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function ProductsContent() {
   const searchParams = useSearchParams();
@@ -24,9 +36,12 @@ function ProductsContent() {
   const [size, setSize] = useState("M");
   const [categoryId, setCategoryId] = useState("");
   const [imageUrl, setImageUrl] = useState(searchParams.get("imageUrl") || "");
+  const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
+  const [galleryInput, setGalleryInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState("");
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [varProductId, setVarProductId] = useState("")
   const [sku, setSku] = useState("")
   const [varPrice, setVarPrice] = useState("")
@@ -41,7 +56,7 @@ function ProductsContent() {
   async function loadProducts() {
     const data = await adminGraphql<{ products: Product[]; categories: Category[] }>(`{
       categories { id name }
-      products { id name price size stock imageUrl category { name } }
+      products { id name price size stock imageUrl galleryImages category { id name } }
     }`);
     setProducts(data.products || []);
     setCategories(data.categories || []);
@@ -72,20 +87,100 @@ function ProductsContent() {
     }
   }
 
-  async function addProduct(e: React.FormEvent) {
-    e.preventDefault();
-    await adminGraphql(
-      `mutation ($name: String!, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String) {
-        createProduct(name: $name, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl) {
-          product { id }
-        }
-      }`,
-      { name, price: parseFloat(price), size, categoryId: categoryId || null, imageUrl }
-    );
+  async function handleGalleryUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    const token = localStorage.getItem("admin_token");
+    if (!files?.length || !token) return;
+    try {
+      setUploading(true);
+      const uploaded: string[] = [];
+      for (const file of Array.from(files)) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(UPLOAD_URL, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        const data = await res.json();
+        if (data.url) uploaded.push(data.url);
+      }
+      if (uploaded.length) setGalleryUrls((prev) => [...prev, ...uploaded]);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  function startEditProduct(p: Product) {
+    setEditingProductId(p.id);
+    setName(p.name);
+    setPrice(String(p.price));
+    setSize(p.size || "M");
+    setCategoryId(p.category?.id || "");
+    setImageUrl(p.imageUrl || "");
+    setGalleryUrls(parseGallery(p.galleryImages));
+    setGalleryInput("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function resetProductForm() {
+    setEditingProductId(null);
     setName("");
     setPrice("");
+    setSize("M");
     setCategoryId("");
     setImageUrl("");
+    setGalleryUrls([]);
+    setGalleryInput("");
+  }
+
+  async function addProduct(e: React.FormEvent) {
+    e.preventDefault();
+    const extraFromText = galleryInput
+      .split(/\r?\n/)
+      .map((u) => u.trim())
+      .filter(Boolean);
+    const allGallery = Array.from(new Set([...galleryUrls, ...extraFromText]));
+    if (editingProductId) {
+      await adminGraphql(
+        `mutation (
+          $id: ID!, $name: String, $price: Float, $size: String,
+          $categoryId: ID, $imageUrl: String, $galleryImages: [String]
+        ) {
+          updateProduct(
+            id: $id, name: $name, price: $price, size: $size,
+            categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages
+          ) { product { id } }
+        }`,
+        {
+          id: editingProductId,
+          name,
+          price: parseFloat(price),
+          size,
+          categoryId: categoryId || "",
+          imageUrl,
+          galleryImages: allGallery,
+        }
+      );
+    } else {
+      await adminGraphql(
+        `mutation ($name: String!, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String, $galleryImages: [String]) {
+          createProduct(name: $name, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages) {
+            product { id }
+          }
+        }`,
+        {
+          name,
+          price: parseFloat(price),
+          size,
+          categoryId: categoryId || null,
+          imageUrl,
+          galleryImages: allGallery,
+        }
+      );
+    }
+    resetProductForm();
     loadProducts();
   }
 
@@ -279,6 +374,12 @@ function ProductsContent() {
       render: (p) => (
         <div className="flex justify-end gap-2">
           <button
+            onClick={() => startEditProduct(p)}
+            className="rounded border border-blue-300 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+          >
+            Edit
+          </button>
+          <button
             onClick={() => {
               setEditingId(p.id);
               setEditPrice(p.price);
@@ -309,7 +410,9 @@ function ProductsContent() {
       <h1 className="mb-6 text-2xl font-bold">Products</h1>
 
       <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-bold">Add New Product</h2>
+        <h2 className="mb-4 text-lg font-bold">
+          {editingProductId ? "Edit Product" : "Add New Product"}
+        </h2>
         <form onSubmit={addProduct} className="flex flex-wrap gap-3">
           <input
             placeholder="Product name"
@@ -337,6 +440,10 @@ function ProductsContent() {
             {uploading ? "Uploading..." : "Upload Image"}
             <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
           </label>
+          <label className="cursor-pointer rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100">
+            {uploading ? "Uploading..." : "+ Gallery Photos"}
+            <input type="file" accept="image/*" multiple onChange={handleGalleryUpload} className="hidden" />
+          </label>
           <select
             value={size}
             onChange={(e) => setSize(e.target.value)}
@@ -357,12 +464,48 @@ function ProductsContent() {
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          <button
-            type="submit"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-          >
-            Add Product
-          </button>
+          <div className="w-full space-y-2">
+            {galleryUrls.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {galleryUrls.map((url) => (
+                  <div key={url} className="relative h-14 w-14 overflow-hidden rounded-lg border">
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setGalleryUrls((prev) => prev.filter((u) => u !== url))}
+                      className="absolute right-0.5 top-0.5 rounded bg-black/70 px-1 text-[10px] text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <textarea
+              rows={2}
+              placeholder="Extra gallery image URLs (optional, one URL per line)"
+              value={galleryInput}
+              onChange={(e) => setGalleryInput(e.target.value)}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none focus:border-blue-600"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+            >
+              {editingProductId ? "Update Product" : "Add Product"}
+            </button>
+            {editingProductId && (
+              <button
+                type="button"
+                onClick={resetProductForm}
+                className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
