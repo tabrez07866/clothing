@@ -1,9 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import { AuthModal } from "@/components/AuthModal";
 import { trackEvent } from "@/lib/analytics";
 
 type WishlistProductInfo = {
@@ -24,9 +24,10 @@ type WishlistContextType = {
 const WishlistContext = createContext<WishlistContextType | null>(null);
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [togglingIds, setTogglingIds] = useState<string[]>([]);
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+  const [pendingProduct, setPendingProduct] = useState<WishlistProductInfo | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -67,7 +68,8 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
 
   async function toggleWishlist(product: WishlistProductInfo) {
     if (!localStorage.getItem("customer_token")) {
-      router.push("/login");
+      setPendingProduct(product);
+      setLoginPromptOpen(true);
       return;
     }
     if (togglingIds.includes(product.id)) return;
@@ -132,6 +134,21 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   return (
     <WishlistContext.Provider value={{ wishlistIds, togglingIds, isWishlisted, isToggling, toggleWishlist }}>
       {children}
+      <AuthModal
+        isOpen={loginPromptOpen}
+        onClose={() => {
+          setLoginPromptOpen(false);
+          setPendingProduct(null);
+        }}
+        onSuccess={() => {
+          if (pendingProduct) {
+            toggleWishlist(pendingProduct);
+            setPendingProduct(null);
+          }
+        }}
+        title="Sign in to save to Wishlist"
+        subtitle="Log in or create a free account to save this item right here."
+      />
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg sm:text-sm">
           <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />

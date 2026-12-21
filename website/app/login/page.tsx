@@ -6,14 +6,16 @@ import { useCart } from "@/context/CartContext";
 
 function LoginContent() {
   const router = useRouter();
-  const [isRegister, setIsRegister] = useState(false);
+  const searchParams = useSearchParams();
+  const [isRegister, setIsRegister] = useState(
+    searchParams.get("mode") === "register"
+  );
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const searchParams = useSearchParams();
   const { openCart } = useCart();
 
   async function handleSubmit(e: React.FormEvent) {
