@@ -8,6 +8,7 @@ type Category = { id: string; name: string };
 type Product = {
   id: string;
   name: string;
+  description?: string;
   price: string;
   size: string;
   stock: number;
@@ -32,6 +33,7 @@ function ProductsContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [size, setSize] = useState("M");
   const [categoryId, setCategoryId] = useState("");
@@ -56,7 +58,7 @@ function ProductsContent() {
   async function loadProducts() {
     const data = await adminGraphql<{ products: Product[]; categories: Category[] }>(`{
       categories { id name }
-      products { id name price size stock imageUrl galleryImages category { id name } }
+      products { id name description price size stock imageUrl galleryImages category { id name } }
     }`);
     setProducts(data.products || []);
     setCategories(data.categories || []);
@@ -115,6 +117,7 @@ function ProductsContent() {
   function startEditProduct(p: Product) {
     setEditingProductId(p.id);
     setName(p.name);
+    setDescription(p.description || "");
     setPrice(String(p.price));
     setSize(p.size || "M");
     setCategoryId(p.category?.id || "");
@@ -127,6 +130,7 @@ function ProductsContent() {
   function resetProductForm() {
     setEditingProductId(null);
     setName("");
+    setDescription("");
     setPrice("");
     setSize("M");
     setCategoryId("");
@@ -145,17 +149,18 @@ function ProductsContent() {
     if (editingProductId) {
       await adminGraphql(
         `mutation (
-          $id: ID!, $name: String, $price: Float, $size: String,
+          $id: ID!, $name: String, $description: String, $price: Float, $size: String,
           $categoryId: ID, $imageUrl: String, $galleryImages: [String]
         ) {
           updateProduct(
-            id: $id, name: $name, price: $price, size: $size,
+            id: $id, name: $name, description: $description, price: $price, size: $size,
             categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages
           ) { product { id } }
         }`,
         {
           id: editingProductId,
           name,
+          description,
           price: parseFloat(price),
           size,
           categoryId: categoryId || "",
@@ -165,13 +170,14 @@ function ProductsContent() {
       );
     } else {
       await adminGraphql(
-        `mutation ($name: String!, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String, $galleryImages: [String]) {
-          createProduct(name: $name, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages) {
+        `mutation ($name: String!, $description: String, $price: Float!, $size: String, $categoryId: ID, $imageUrl: String, $galleryImages: [String]) {
+          createProduct(name: $name, description: $description, price: $price, size: $size, categoryId: $categoryId, imageUrl: $imageUrl, galleryImages: $galleryImages) {
             product { id }
           }
         }`,
         {
           name,
+          description,
           price: parseFloat(price),
           size,
           categoryId: categoryId || null,
@@ -481,6 +487,13 @@ function ProductsContent() {
                 ))}
               </div>
             )}
+            <textarea
+              rows={2}
+              placeholder="Product description (optional)"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs outline-none focus:border-blue-600"
+            />
             <textarea
               rows={2}
               placeholder="Extra gallery image URLs (optional, one URL per line)"

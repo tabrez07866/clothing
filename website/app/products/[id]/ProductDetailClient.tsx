@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
     Check,
     ChevronDown,
@@ -9,6 +9,7 @@ import {
     ChevronRight,
     Copy,
     Heart,
+    Link2,
     RotateCcw,
     Share2,
     ShieldCheck,
@@ -37,6 +38,7 @@ type Variant = {
 export type Product = {
     id: string;
     name: string;
+    description?: string;
     price: string;
     size: string;
     stock: number;
@@ -68,6 +70,8 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
     const [buying, setBuying] = useState(false);
     const [addedMsg, setAddedMsg] = useState(false);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
+    const shareRef = useRef<HTMLDivElement | null>(null);
     const [copiedCode, setCopiedCode] = useState(false);
     const [pincode, setPincode] = useState("");
     const [deliveryMsg, setDeliveryMsg] = useState("");
@@ -83,7 +87,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 const data = await graphqlRequest<{ product: Product }>(
                     `query ($id: ID!) { 
                         product(id: $id) { 
-                            id name price size stock imageUrl galleryImages category { name }
+                            id name description price size stock imageUrl galleryImages category { name }
                             reviews { id authorName rating comment} 
                             variants {id sku price stock attributes}
                            } 
@@ -307,10 +311,47 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
         setIsZoomed(true);
     }
 
-    function handleShare() {
+    useEffect(() => {
+        if (!shareOpen) return;
+        function handleOutside(e: MouseEvent | TouchEvent) {
+            if (shareRef.current && !shareRef.current.contains(e.target as Node)) {
+                setShareOpen(false);
+            }
+        }
+        function handleEsc(e: KeyboardEvent) {
+            if (e.key === "Escape") setShareOpen(false);
+        }
+        document.addEventListener("mousedown", handleOutside);
+        document.addEventListener("touchstart", handleOutside);
+        document.addEventListener("keydown", handleEsc);
+        return () => {
+            document.removeEventListener("mousedown", handleOutside);
+            document.removeEventListener("touchstart", handleOutside);
+            document.removeEventListener("keydown", handleEsc);
+        };
+    }, [shareOpen]);
+
+    function handleCopyLink() {
         navigator.clipboard.writeText(window.location.href);
         setCopiedLink(true);
-        setTimeout(() => setCopiedLink(false), 2000);
+        setTimeout(() => {
+            setCopiedLink(false);
+            setShareOpen(false);
+        }, 1200);
+    }
+
+    async function handleNativeShare() {
+        if (!product || typeof navigator === "undefined" || !navigator.share) return;
+        try {
+            await navigator.share({
+                title: product.name,
+                text: `Check out ${product.name} ($${displayPrice}) on HAUTECLOTH`,
+                url: window.location.href,
+            });
+            setShareOpen(false);
+        } catch {
+            // User cancelled share sheet
+        }
     }
 
     function handlePincodeCheck(e: React.FormEvent) {
@@ -471,15 +512,83 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                                 {product.name}
                             </h1>
                         </div>
-                        <button
-                            type="button"
-                            onClick={handleShare}
-                            aria-label="Share product"
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-900"
-                        >
-                            {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
-                            <span>{copiedLink ? "Copied" : "Share"}</span>
-                        </button>
+                        <div ref={shareRef} className="relative shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setShareOpen((v) => !v)}
+                                aria-label="Share product"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-900"
+                            >
+                                <Share2 className="h-3.5 w-3.5" />
+                                <span>Share</span>
+                            </button>
+
+                            {shareOpen && (
+                                <div className="absolute right-0 z-30 mt-2 w-52 overflow-hidden rounded-2xl border border-stone-200 bg-white p-1.5 shadow-xl">
+                                    <p className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+                                        Share Product
+                                    </p>
+                                    <a
+                                        href={`https://wa.me/?text=${encodeURIComponent(`Check out ${product.name} ($${displayPrice}) on HAUTECLOTH: ${typeof window !== "undefined" ? window.location.origin + window.location.pathname : ""}`)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setShareOpen(false)}
+                                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-stone-800 hover:bg-emerald-50 hover:text-emerald-700"
+                                    >
+                                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-[#25D366]" aria-hidden="true">
+                                            <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.42 1.31-1.97 1.39-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.6-.37.8-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.18-.31.4-.45.53-.15.15-.3.31-.13.61.17.3.76 1.26 1.64 2.04 1.13 1.01 2.08 1.32 2.38 1.47.3.15.48.12.66-.08.18-.2.76-.89.96-1.19.2-.3.41-.25.68-.15.27.1 1.75.83 2.05.98.3.15.5.22.57.35.08.13.08.73-.16 1.41z" />
+                                        </svg>
+                                        <span>WhatsApp</span>
+                                    </a>
+                                    <a
+                                        href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out ${product.name} on HAUTECLOTH`)}&url=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin + window.location.pathname : "")}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setShareOpen(false)}
+                                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-stone-800 hover:bg-stone-100"
+                                    >
+                                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-stone-900" aria-hidden="true">
+                                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                                        </svg>
+                                        <span>Share on X</span>
+                                    </a>
+                                    <a
+                                        href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin + window.location.pathname : "")}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setShareOpen(false)}
+                                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-stone-800 hover:bg-blue-50 hover:text-blue-700"
+                                    >
+                                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-[#1877F2]" aria-hidden="true">
+                                            <path d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0z" />
+                                        </svg>
+                                        <span>Facebook</span>
+                                    </a>
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyLink}
+                                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-800 hover:bg-stone-100"
+                                    >
+                                        {copiedLink ? (
+                                            <Check className="h-4 w-4 text-emerald-600" />
+                                        ) : (
+                                            <Link2 className="h-4 w-4 text-stone-500" />
+                                        )}
+                                        <span>{copiedLink ? "Link copied!" : "Copy Link"}</span>
+                                    </button>
+                                    {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+                                        <button
+                                            type="button"
+                                            onClick={handleNativeShare}
+                                            className="flex w-full items-center gap-2.5 rounded-xl border-t border-stone-100 px-3 py-2 text-left text-xs font-medium text-stone-800 hover:bg-stone-100"
+                                        >
+                                            <Share2 className="h-4 w-4 text-stone-500" />
+                                            <span>More Apps...</span>
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     </div>
 
                     <div className="mt-2 flex items-center gap-2 text-sm text-stone-600">
@@ -505,6 +614,12 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                     </div>
 
                     <p className="mt-4 text-3xl font-bold text-stone-900">${displayPrice}</p>
+
+                    {product.description && (
+                        <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-600">
+                            {product.description}
+                        </p>
+                    )}
 
                     {product.variants && product.variants.length > 0 && (
                         <div className="mt-5 border-t border-stone-200 pt-4">

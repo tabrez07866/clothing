@@ -15,7 +15,7 @@ async function fetchProductServer(id: string): Promise<Product | null> {
       body: JSON.stringify({
         query: `query ($id: ID!) {
           product(id: $id) {
-            id name price size stock imageUrl galleryImages category { name }
+            id name description price size stock imageUrl galleryImages category { name }
             reviews { id authorName rating comment }
             variants { id sku price stock attributes }
           }
@@ -50,7 +50,9 @@ export async function generateMetadata({
   const categoryText = product.category?.name
     ? `${product.category.name} · `
     : "";
-  const description = `Shop ${product.name} (${categoryText}Size ${product.size}) for $${product.price} at HAUTECLOTH.`;
+  const description =
+    product.description?.trim() ||
+    `Shop ${product.name} (${categoryText}Size ${product.size}) for $${product.price} at HAUTECLOTH.`;
   const url = `${SITE_URL}/products/${product.id}`;
 
   return {
@@ -93,7 +95,9 @@ async function ProductLoader({
         "@type": "Product",
         name: product.name,
         image: product.imageUrl ? [product.imageUrl] : undefined,
-        description: `Shop ${product.name} at HAUTECLOTH. Size ${product.size}.`,
+        description:
+          product.description?.trim() ||
+          `Shop ${product.name} at HAUTECLOTH. Size ${product.size}.`,
         brand: {
           "@type": "Brand",
           name: "HAUTECLOTH",

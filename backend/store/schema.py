@@ -62,7 +62,7 @@ def require_menu_access(info, menu_key):
 class ProductType(DjangoObjectType):
     class Meta:
         model = Product
-        fields = ("id", "name", "price", "size", "stock","image_url","gallery_images","category", "reviews","product_type","variants")
+        fields = ("id", "name", "description", "price", "size", "stock","image_url","gallery_images","category", "reviews","product_type","variants")
 
 
 class OrderType(DjangoObjectType):
@@ -470,6 +470,7 @@ class CreateCategory(graphene.Mutation):
 class CreateProduct(graphene.Mutation):
     class Arguments:
         name = graphene.String(required=True)
+        description = graphene.String(required=False)
         price = graphene.Float(required=True)
         size = graphene.String(required=False)
         stock = graphene.Int(required=False)
@@ -479,10 +480,11 @@ class CreateProduct(graphene.Mutation):
 
     product = graphene.Field(ProductType)
 
-    def mutate(root, info, name, price, size="M", stock=10, category_id=None, image_url="", gallery_images=None):
+    def mutate(root, info, name, price, description="", size="M", stock=10, category_id=None, image_url="", gallery_images=None):
         require_menu_access(info, "products")
         product = Product.objects.create(
             name=name,
+            description=description,
             price=Decimal(str(price)),
             size=size,
             stock=stock,
@@ -509,6 +511,7 @@ class UpdateProduct(graphene.Mutation):
     class Arguments:
         id=graphene.ID(required=True)
         name=graphene.String(required=False)
+        description=graphene.String(required=False)
         size=graphene.String(required=False)
         category_id=graphene.ID(required=False)
         image_url=graphene.String(required=False)
@@ -523,6 +526,7 @@ class UpdateProduct(graphene.Mutation):
         info,
         id,
         name=None,
+        description=None,
         size=None,
         category_id=None,
         image_url=None,
@@ -535,6 +539,8 @@ class UpdateProduct(graphene.Mutation):
 
         if name is not None:
             product.name = name
+        if description is not None:
+            product.description = description
         if size is not None:
             product.size = size
         if category_id is not None:

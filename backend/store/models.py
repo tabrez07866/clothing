@@ -13,6 +13,7 @@ class Category(models.Model):
 
 class Product(models.Model):
     name = models.CharField(max_length=120)
+    description = models.TextField(blank=True, default="")
     price = models.DecimalField(max_digits=8, decimal_places=2)
     size = models.CharField(max_length=10, default="M")
     stock = models.PositiveIntegerField(default=10)
