@@ -90,7 +90,8 @@ erDiagram
 * **`Collection`** (`name`, `slug` unique, `description`, `image_url`, `is_active`, `products` M2M → `Product`, `created_at`): Curated collections (e.g., `best-sellers`) managed from the dashboard.
 * **`Coupon`** (`code` unique, `discount_percent`, `min_order_amount`, `max_uses`, `used_count`, `active`, `expires_at`): Promo codes validated via `is_valid_for(subtotal)`.
 
-### 2. Orders, Profiles, Reviews & Wishlist
+### 2. Cart, Orders, Profiles, Reviews & Wishlist
+* **`Cart`** (`user` OneToOneField, `updated_at`) & **`CartItem`** (`cart` FK, `product` FK, `variant_label`, `quantity`, `created_at`): Persistent database cart for logged-in shoppers with `unique_together = ("cart", "product", "variant_label")`.
 * **`Order`** (`product` FK, `user` FK nullable, `customer_name`, `phone`, `shipping_address`, `city`, `pincode`, `coupon_code`, `discount_amount`, `final_price`, `tracking_number`, `courier_name`, `status`, `created_at`): Stores each ordered item, shipping address, coupon discount, and delivery tracking info.
 * **`CustomerProfile`** (`user` OneToOneField, `full_name`, `phone`, `shipping_address`, `city`, `pincode`, `updated_at`): Saves a customer's default shipping details for 1-click checkout pre-fill.
 * **`Review`** (`product` FK with `related_name="reviews"`, `author_name`, `rating`, `comment`, `created_at`): Shown on `/products/[id]` and used in `AggregateRating` JSON-LD.
@@ -111,10 +112,12 @@ erDiagram
 2. **Backend Filtering, Sorting & Pagination (`paginated_collection_products`)**:
    * Returns `PaginatedProductsType` (`items`, `total_count`, `page`, `total_pages`, `has_next`, `has_prev`).
    * Supports `slug="all"` (entire catalog) or any active `Collection.slug`.
-   * Filters in PostgreSQL (`icontains`, `iexact`, `price__gte`, `price__lte`, `stock__gt=0`), sorts (`price`, `-price`, `-id`), and slices `qs[start : start + per_page]` (default `per_page=12`, SQL `LIMIT`/`OFFSET`).
-3. **Atomic Order & Coupon Mutations**:
+   * Filters in PostgreSQL (`icontains`, `iexact`, `price__gte`, `price__lte`, `min_discount` via `price__lte=F("compare_at_price") * multiplier`, `stock__gt=0`), sorts (`price`, `-price`, `-id`), and slices `qs[start : start + per_page]` (default `per_page=12`, SQL `LIMIT`/`OFFSET`).
+3. **Hybrid Cart, Atomic Order & Admin Monitoring Mutations**:
+   * `my_cart`, `add_to_cart`, `update_cart_item`, and `merge_cart` keep guest `localStorage` carts synced with the database on login/update.
+   * `checkout_cart` validates stock and any `coupon_code` against the **full cart subtotal** inside `transaction.atomic()` + `select_for_update()`, creates all order rows, and clears the cart atomically.
    * `validate_coupon(code, subtotal)` checks `active`, `expires_at`, `max_uses`, and `min_order_amount`, returning `discount_amount` and `final_total`.
-   * `CreateOrder` locks both the product row and (if provided) the `Coupon` row with `transaction.atomic()` + `select_for_update()`, decrements stock, increments `coupon.used_count`, and saves `discount_amount` and `final_price` server-side.
+   * `low_stock_products(threshold=5)` and `active_carts` power admin inventory and abandoned-cart widgets.
    * `CancelOrder` verifies ownership/admin permission inside `transaction.atomic()` before restoring stock.
 
 ---
@@ -133,16 +136,22 @@ erDiagram
 2. **Create a Coupon (`/coupons`):** Enter a **Code** (auto-uppercased, e.g. `SAVE15`), **Discount %** (`1–90`), optional **Min Order ($)**, **Max Uses**, and **Expiry Date**, then click **Create Coupon** (`createCoupon`). You can toggle **Enable / Disable** (`toggleCoupon`) or **Delete** (`deleteCoupon`) anytime.
 3. **How Checkout Applies It (`/checkout`):**
    * Customer enters the code in the **Promo code** box and clicks **Apply**, which calls `validateCoupon(code, subtotal)` to preview the discount and `finalTotal`.
-   * When clicking **Place Order**, `checkout/page.tsx` passes `couponCode` to `createOrder`, and the backend re-validates the coupon inside `transaction.atomic()` before creating the `Order` so client-side totals cannot be spoofed.
+   * When clicking **Place Order**, `checkout/page.tsx` calls `checkoutCart` with `couponCode`, and the backend re-validates stock and the coupon against the full cart subtotal inside `transaction.atomic()` so client-side totals cannot be spoofed.
 
-### 3. Order Tracking, Saved Addresses & Printable Receipt
+### 3. Hybrid Cart API & Centralized GraphQL (`queries.ts` / `mutations.ts`)
+* **Hybrid Cart (`CartContext.tsx`)**: Guests get instant `localStorage` cart state; when logged in (or immediately upon signing in via `AuthModal` / `/login`), `mergeCart` merges guest items into the Django `Cart` and syncs `addToCart` / `updateCartItem` with live DB prices and stock.
+* **Centralized GraphQL (`website/lib/queries.ts` & `website/lib/mutations.ts`)**: All storefront queries (`GET_PRODUCTS`, `GET_PAGINATED_COLLECTION_PRODUCTS`, `GET_PRODUCT_DETAIL`, `GET_MY_CART`, `GET_MY_ORDERS`, etc.) and mutations (`ADD_TO_CART`, `UPDATE_CART_ITEM`, `MERGE_CART`, `CHECKOUT_CART`, `UPDATE_MY_PROFILE`, etc.) are organized in `website/lib/`.
+
+### 4. Order Tracking, Saved Addresses & Printable Receipt
 1. **Saved Addresses (`/account` & `/checkout`):** Logged-in customers can save their phone and shipping address on `/account` (`myProfile` / `updateMyProfile`), or check *"Save this address to my account"* on `/checkout`. Future checkouts auto-fill these fields.
-2. **Printable Receipt (`/checkout`):** After `createOrder` succeeds, `/checkout` renders an **Order Confirmed** receipt with order reference IDs, itemized totals, coupon discount, delivery estimate, and a **Print Receipt** button (`window.print()`).
+2. **Printable Receipt (`/checkout`):** After `checkoutCart` succeeds, `/checkout` renders an **Order Confirmed** receipt with order reference IDs, itemized totals, coupon discount, delivery estimate, and a **Print Receipt** button (`window.print()`).
 3. **Live Order Tracking (`/orders`):** Admins update order status (`Pending` → `Confirmed` → `Shipped` → `Delivered`) and save **Courier** + **Tracking ID** in `dashboard/app/orders/page.tsx` (`updateOrderStatus`). Customers see a 4-step progress timeline and tracking badge on `/orders`.
 
-### 4. Product Discovery & Footer
+### 5. Product Discovery, Filtering & Dashboard Alerts
+* **Discount (`Min. X% Off`) Filter (`collections/[slug]/page.tsx`)**: Safe SQL-level `minDiscount` filter (`Min. 10% Off`, `Min. 20% Off`, `Min. 30% Off`, `Min. 50% Off`) synced with URL params and removable chips across desktop sidebar and mobile bottom sheet.
 * **You May Also Like (`ProductDetailClient.tsx`):** Fetches up to 4 related products from the same category via `paginatedCollectionProducts` (with catalog fallback) below reviews.
 * **Recently Viewed (`RecentlyViewedSection.tsx`):** Records viewed products in `localStorage` (`hautecloth_recently_viewed`) and renders a 4-card strip on the homepage and PDP.
+* **Dashboard Low-Stock & Active Carts (`dashboard/app/page.tsx`):** Highlights products with `< 5` stock (with a 1-click **+5 Stock** button) and shows logged-in shoppers' active/abandoned carts with live subtotals.
 * **Footer (`Footer.tsx`):** Full-width dark editorial footer with newsletter signup, **Follow Us** social icons row (Instagram, X, Facebook, YouTube, WhatsApp), store/policy links, and payment badges.
 
 ---
@@ -205,7 +214,7 @@ erDiagram
 ### 2. Admin Dashboard (`dashboard/` — `http://localhost:3001`)
 | Route | File | What it does |
 | :--- | :--- | :--- |
-| `/` | `dashboard/app/page.tsx` | Admin login & clickable store stats |
+| `/` | `dashboard/app/page.tsx` | Admin login, clickable store stats, **Low-Stock Alerts** (`< 5` stock + quick restock), & **Active Customer Carts** |
 | `/products` | `dashboard/app/products/page.tsx` | Create, **Edit** (name, description, price, **compare-at price**, size, category, main image, multi-image gallery), restock, delete products & variants |
 | `/coupons` | `dashboard/app/coupons/page.tsx` | Create, enable/disable, and delete promo codes (`discountPercent`, `minOrderAmount`, `maxUses`, `expiresAt`) |
 | `/collections` | `dashboard/app/collections/page.tsx` | Create, edit, toggle active, and pick products for collections |

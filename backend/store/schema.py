@@ -201,11 +201,15 @@ class CartItemType(DjangoObjectType):
 class CartType(DjangoObjectType):
     subtotal = graphene.Float()
     total_items = graphene.Int()
+    customer_username = graphene.String()
 
     class Meta:
         model = Cart
         fields = ("id","items","updated_at")
     
+    def resolve_customer_username(self,info):
+        return self.user.username
+
     def resolve_subtotal(self,info):
         return float(
             sum(item.product.price*item.quantity for item in self.items.select_related("product"))
@@ -390,6 +394,25 @@ class Query(graphene.ObjectType):
     my_wishlist = graphene.List(WishlistType)
 
     my_cart = graphene.Field(CartType)
+    low_stock_products = graphene.List(
+        ProductType, threshold=graphene.Int(required=False)
+    )
+    active_carts = graphene.List(CartType)
+
+    def resolve_low_stock_products(root, info, threshold=5):
+        get_admin_user(info)
+        limit = max(1, min(int(threshold or 5), 50))
+        return Product.objects.filter(stock__lt=limit).order_by("stock", "id")
+
+    def resolve_active_carts(root, info):
+        get_admin_user(info)
+        return (
+            Cart.objects.select_related("user")
+            .prefetch_related("items__product")
+            .filter(items__isnull=False)
+            .distinct()
+            .order_by("-updated_at")[:10]
+        )
     
     def resolve_my_cart(root,info):
         user = get_current_user(info)
