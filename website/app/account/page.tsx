@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Heart, MapPin, Package, User } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_MY_PROFILE } from "@/lib/queries";
+import { UPDATE_MY_PROFILE } from "@/lib/mutations";
 import { Loader } from "@/components/Loader";
 
 type Profile = {
@@ -41,9 +43,7 @@ export default function AccountPage() {
     async function loadProfile() {
       try {
         setLoading(true);
-        const data = await graphqlRequest<{ myProfile: Profile }>(`{
-          myProfile { fullName phone shippingAddress city pincode }
-        }`);
+        const data = await graphqlRequest<{ myProfile: Profile }>(GET_MY_PROFILE);
         if (data.myProfile) {
           setFullName(data.myProfile.fullName || savedUser);
           setPhone(data.myProfile.phone || "");
@@ -66,32 +66,13 @@ export default function AccountPage() {
       setSaving(true);
       setError("");
       setSavedMsg("");
-      await graphqlRequest(
-        `mutation (
-          $fullName: String,
-          $phone: String,
-          $shippingAddress: String,
-          $city: String,
-          $pincode: String
-        ) {
-          updateMyProfile(
-            fullName: $fullName,
-            phone: $phone,
-            shippingAddress: $shippingAddress,
-            city: $city,
-            pincode: $pincode
-          ) {
-            profile { fullName phone shippingAddress city pincode }
-          }
-        }`,
-        {
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          shippingAddress: shippingAddress.trim(),
-          city: city.trim(),
-          pincode: pincode.trim(),
-        }
-      );
+      await graphqlRequest(UPDATE_MY_PROFILE, {
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        shippingAddress: shippingAddress.trim(),
+        city: city.trim(),
+        pincode: pincode.trim(),
+      });
       setSavedMsg("Saved! Your checkout details will be pre-filled automatically.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save profile");

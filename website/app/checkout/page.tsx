@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Printer } from "lucide-react";
 import { useCart, type CartItem } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_MY_PROFILE, VALIDATE_COUPON } from "@/lib/queries";
+import { CHECKOUT_CART, UPDATE_MY_PROFILE } from "@/lib/mutations";
 import { trackEvent } from "@/lib/analytics";
 import { Loader } from "@/components/Loader";
 
@@ -65,7 +67,7 @@ export default function CheckoutPage() {
                 city: string;
                 pincode: string;
             };
-        }>(`{ myProfile { fullName phone shippingAddress city pincode } }`)
+        }>(GET_MY_PROFILE)
             .then((data) => {
                 const p = data.myProfile;
                 if (!p) return;
@@ -94,14 +96,7 @@ export default function CheckoutPage() {
                     discountAmount: number;
                     finalTotal: number;
                 };
-            }>(
-                `query ($code: String!, $subtotal: Float!) {
-                  validateCoupon(code: $code, subtotal: $subtotal) {
-                    valid message code discountPercent discountAmount finalTotal
-                  }
-                }`,
-                { code: couponInput.trim(), subtotal: total }
-            );
+            }>(VALIDATE_COUPON, { code: couponInput.trim(), subtotal: total });
             if (!data.validateCoupon.valid) {
                 setAppliedCoupon(null);
                 setCouponError(data.validateCoupon.message);
@@ -125,52 +120,24 @@ export default function CheckoutPage() {
 
             const checkoutRes = await graphqlRequest<{
                 checkoutCart: { orders: { id: string }[] };
-            }>(
-                `mutation (
-                  $customerName: String,
-                  $phone: String,
-                  $shippingAddress: String,
-                  $city: String,
-                  $pincode: String,
-                  $couponCode: String
-                ) {
-                  checkoutCart(
-                    customerName: $customerName,
-                    phone: $phone,
-                    shippingAddress: $shippingAddress,
-                    city: $city,
-                    pincode: $pincode,
-                    couponCode: $couponCode
-                  ) {
-                    orders { id }
-                  }
-                }`,
-                {
-                    customerName: fullName.trim(),
+            }>(CHECKOUT_CART, {
+                customerName: fullName.trim(),
+                phone: phone.trim(),
+                shippingAddress: address.trim(),
+                city: city.trim(),
+                pincode: pincode.trim(),
+                couponCode: appliedCoupon?.code || "",
+            });
+            const createdOrderIds = (checkoutRes.checkoutCart?.orders || []).map((o) => o.id);
+
+            if (saveAddress) {
+                graphqlRequest(UPDATE_MY_PROFILE, {
+                    fullName: fullName.trim(),
                     phone: phone.trim(),
                     shippingAddress: address.trim(),
                     city: city.trim(),
                     pincode: pincode.trim(),
-                    couponCode: appliedCoupon?.code || "",
-                }
-            );
-            const createdOrderIds = (checkoutRes.checkoutCart?.orders || []).map((o) => o.id);
-
-            if (saveAddress) {
-                graphqlRequest(
-                    `mutation ($fullName: String, $phone: String, $shippingAddress: String, $city: String, $pincode: String) {
-                      updateMyProfile(fullName: $fullName, phone: $phone, shippingAddress: $shippingAddress, city: $city, pincode: $pincode) {
-                        profile { id }
-                      }
-                    }`,
-                    {
-                        fullName: fullName.trim(),
-                        phone: phone.trim(),
-                        shippingAddress: address.trim(),
-                        city: city.trim(),
-                        pincode: pincode.trim(),
-                    }
-                ).catch(() => {});
+                }).catch(() => {});
             }
 
             trackEvent("purchase", {

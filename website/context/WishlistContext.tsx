@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Heart } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_MY_WISHLIST_IDS } from "@/lib/queries";
+import { TOGGLE_WISHLIST } from "@/lib/mutations";
 import { AuthModal } from "@/components/AuthModal";
 import { trackEvent } from "@/lib/analytics";
 
@@ -44,7 +46,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       graphqlRequest<{ myWishlist: { product: { id: string } }[] }>(
-        `{ myWishlist { product { id } } }`
+        GET_MY_WISHLIST_IDS
       )
         .then((data) => {
           const ids = (data.myWishlist || []).map((w) => w.product.id);
@@ -104,11 +106,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const res = await graphqlRequest<{ toggleWishlist: { saved: boolean } }>(
-        `mutation ($productId: ID!) {
-          toggleWishlist(productId: $productId) {
-            saved
-          }
-        }`,
+        TOGGLE_WISHLIST,
         { productId: product.id }
       );
       const saved = res.toggleWishlist.saved;

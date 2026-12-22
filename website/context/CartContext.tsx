@@ -1,6 +1,8 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_MY_CART } from "@/lib/queries";
+import { ADD_TO_CART, MERGE_CART, UPDATE_CART_ITEM } from "@/lib/mutations";
 
 export type CartItem = {
   key: string;
@@ -74,29 +76,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (itemsToMerge.length > 0) {
         const res = await graphqlRequest<{
           mergeCart: { cart: { items: ServerCartItem[] } };
-        }>(
-          `mutation ($items: [CartMergeInput]!) {
-            mergeCart(items: $items) {
-              cart { items { variantLabel quantity product { id name price stock imageUrl } } }
-            }
-          }`,
-          {
-            items: itemsToMerge.map((c) => ({
-              productId: c.productId,
-              variantLabel: c.variantLabel || "",
-              quantity: c.quantity,
-            })),
-          }
-        );
+        }>(MERGE_CART, {
+          items: itemsToMerge.map((c) => ({
+            productId: c.productId,
+            variantLabel: c.variantLabel || "",
+            quantity: c.quantity,
+          })),
+        });
         if (res.mergeCart?.cart?.items) {
           setCart(mapServerCart(res.mergeCart.cart.items));
         }
       } else {
         const res = await graphqlRequest<{
           myCart: { items: ServerCartItem[] } | null;
-        }>(`{
-          myCart { items { variantLabel quantity product { id name price stock imageUrl } } }
-        }`);
+        }>(GET_MY_CART);
         if (res.myCart?.items) {
           setCart(mapServerCart(res.myCart.items));
         }
@@ -125,10 +118,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const token = localStorage.getItem("customer_token");
       if (token) syncWithBackend();
     };
-    window.addEventListener("wishlist_changed", handleAuthOrStorage);
+    window.addEventListener("customer_auth_change", handleAuthOrStorage);
     window.addEventListener("storage", handleAuthOrStorage);
     return () => {
-      window.removeEventListener("wishlist_changed", handleAuthOrStorage);
+      window.removeEventListener("customer_auth_change", handleAuthOrStorage);
       window.removeEventListener("storage", handleAuthOrStorage);
     };
   }, [syncWithBackend]);
@@ -152,18 +145,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (typeof window !== "undefined" && localStorage.getItem("customer_token")) {
-      graphqlRequest(
-        `mutation ($productId: ID!, $variantLabel: String, $quantity: Int) {
-          addToCart(productId: $productId, variantLabel: $variantLabel, quantity: $quantity) {
-            cart { id }
-          }
-        }`,
-        {
-          productId: item.productId,
-          variantLabel: item.variantLabel || "",
-          quantity: qty,
-        }
-      ).catch(() => {});
+      graphqlRequest(ADD_TO_CART, {
+        productId: item.productId,
+        variantLabel: item.variantLabel || "",
+        quantity: qty,
+      }).catch(() => {});
     }
   }
 
@@ -186,18 +172,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       typeof window !== "undefined" &&
       localStorage.getItem("customer_token")
     ) {
-      graphqlRequest(
-        `mutation ($productId: ID!, $variantLabel: String, $quantity: Int!) {
-          updateCartItem(productId: $productId, variantLabel: $variantLabel, quantity: $quantity) {
-            cart { id }
-          }
-        }`,
-        {
-          productId: target.productId,
-          variantLabel: target.variantLabel || "",
-          quantity: Math.max(0, nextQty),
-        }
-      ).catch(() => {});
+      graphqlRequest(UPDATE_CART_ITEM, {
+        productId: target.productId,
+        variantLabel: target.variantLabel || "",
+        quantity: Math.max(0, nextQty),
+      }).catch(() => {});
     }
   }
 
@@ -210,18 +189,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       typeof window !== "undefined" &&
       localStorage.getItem("customer_token")
     ) {
-      graphqlRequest(
-        `mutation ($productId: ID!, $variantLabel: String, $quantity: Int!) {
-          updateCartItem(productId: $productId, variantLabel: $variantLabel, quantity: $quantity) {
-            cart { id }
-          }
-        }`,
-        {
-          productId: target.productId,
-          variantLabel: target.variantLabel || "",
-          quantity: 0,
-        }
-      ).catch(() => {});
+      graphqlRequest(UPDATE_CART_ITEM, {
+        productId: target.productId,
+        variantLabel: target.variantLabel || "",
+        quantity: 0,
+      }).catch(() => {});
     }
   }
 

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Package, Truck, XCircle } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_MY_ORDERS } from "@/lib/queries";
+import { CANCEL_ORDER } from "@/lib/mutations";
 import { Loader } from "@/components/Loader";
 
 type Order = {
@@ -39,22 +41,7 @@ export default function TrackOrdersPage() {
     try {
       setLoading(true);
       setError("");
-      const data = await graphqlRequest<{ myOrders: Order[] }>(`{
-        myOrders {
-          id
-          status
-          createdAt
-          trackingNumber
-          courierName
-          couponCode
-          discountAmount
-          finalPrice
-          shippingAddress
-          city
-          pincode
-          product { id name price imageUrl }
-        }
-      }`);
+      const data = await graphqlRequest<{ myOrders: Order[] }>(GET_MY_ORDERS);
       setOrders(data.myOrders || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load orders");
@@ -78,14 +65,7 @@ export default function TrackOrdersPage() {
     try {
       setCancellingId(orderId);
       setError("");
-      await graphqlRequest(
-        `mutation ($orderId: ID!) {
-          cancelOrder(orderId: $orderId) {
-            order { id status }
-          }
-        }`,
-        { orderId }
-      );
+      await graphqlRequest(CANCEL_ORDER, { orderId });
       await loadOrders();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not cancel order");
