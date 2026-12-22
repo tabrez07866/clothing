@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_HOME_TOP_DATA, GET_PRODUCTS } from "@/lib/queries";
 import { optimizeImage } from "@/lib/image";
 import { CollectionSection } from "@/components/CollectionSection";
 import { PromoDealsStrip } from "@/components/PromoDealsStrip";
@@ -37,9 +38,7 @@ export default function ShopPage() {
     try {
       setLoading(true);
       setError("");
-      const data = await graphqlRequest<{ products: ProductCardData[] }>(
-        `{ products { id name price compareAtPrice size stock imageUrl category { name } } }`
-      );
+      const data = await graphqlRequest<{ products: ProductCardData[] }>(GET_PRODUCTS);
       setProducts(data.products || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load products");
@@ -57,12 +56,7 @@ export default function ShopPage() {
         const topData = await graphqlRequest<{
           collections: CollectionCard[];
           shopMeta: { key: string; value: string }[];
-        }>(
-          `{
-            collections { id name slug imageUrl products { id } }
-            shopMeta(keys: ["banner_slider"]) { key value }
-          }`
-        );
+        }>(GET_HOME_TOP_DATA);
         if (cancelled) return;
         setCollections(topData.collections || []);
 

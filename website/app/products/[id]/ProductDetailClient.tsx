@@ -18,6 +18,8 @@ import {
     ZoomIn,
 } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_PAGINATED_COLLECTION_PRODUCTS, GET_PRODUCT_DETAIL } from "@/lib/queries";
+import { ADD_REVIEW } from "@/lib/mutations";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { Loader } from "@/components/Loader";
@@ -90,13 +92,7 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 setLoading(true);
                 setError("");
                 const data = await graphqlRequest<{ product: Product }>(
-                    `query ($id: ID!) { 
-                        product(id: $id) { 
-                            id name description price compareAtPrice size stock imageUrl galleryImages category { name }
-                            reviews { id authorName rating comment} 
-                            variants {id sku price stock attributes}
-                           } 
-                        }`,
+                    GET_PRODUCT_DETAIL,
                     { id }
                 );
                 setProduct(data.product);
@@ -123,15 +119,14 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
             try {
                 setRelatedLoading(true);
                 const categoryName = product?.category?.name || null;
-                const query = `query ($slug: String!, $category: String, $perPage: Int) {
-                    paginatedCollectionProducts(slug: $slug, category: $category, perPage: $perPage) {
-                        items { id name price compareAtPrice size stock imageUrl category { name } }
-                    }
-                }`;
 
                 const res = await graphqlRequest<{
                     paginatedCollectionProducts: { items: ProductCardData[] };
-                }>(query, { slug: "all", category: categoryName, perPage: 8 });
+                }>(GET_PAGINATED_COLLECTION_PRODUCTS, {
+                    slug: "all",
+                    category: categoryName,
+                    perPage: 8,
+                });
 
                 const items = (res.paginatedCollectionProducts?.items || []).filter(
                     (p) => p.id !== product?.id
@@ -140,7 +135,11 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                 if (items.length < 2 && categoryName) {
                     const fallback = await graphqlRequest<{
                         paginatedCollectionProducts: { items: ProductCardData[] };
-                    }>(query, { slug: "all", category: null, perPage: 8 });
+                    }>(GET_PAGINATED_COLLECTION_PRODUCTS, {
+                        slug: "all",
+                        category: null,
+                        perPage: 8,
+                    });
                     const seen = new Set(items.map((p) => p.id));
                     for (const item of fallback.paginatedCollectionProducts?.items || []) {
                         if (item.id !== product?.id && !seen.has(item.id)) {
@@ -186,23 +185,13 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
     async function submitReview(e: React.FormEvent) {
         e.preventDefault();
         await graphqlRequest(
-            `mutation ($productId: ID!, $authorName: String, $rating: Int!, $comment: String) {
-        addReview(productId: $productId, authorName: $authorName, rating: $rating, comment: $comment) {
-            review { id }
-        }
-        }`,
+            ADD_REVIEW,
             { productId: id, authorName: authorName || "Guest", rating: Number(rating), comment }
         );
         setComment("");
         // Re-fetch product so the new review appears immediately
         const data = await graphqlRequest<{ product: Product }>(
-            `query ($id: ID!) {
-        product(id: $id) {
-            id name price size stock imageUrl category { name }
-            reviews { id authorName rating comment }
-            variants { id sku price stock attributes }
-        }
-        }`,
+            GET_PRODUCT_DETAIL,
             { id }
         );
         setProduct(data.product);

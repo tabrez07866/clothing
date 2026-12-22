@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import { CUSTOMER_LOGIN, CUSTOMER_REGISTER } from "@/lib/mutations";
 import { Loader } from "@/components/Loader";
 
 export function AuthModal({
@@ -44,29 +45,13 @@ export function AuthModal({
       if (isRegister) {
         const data = await graphqlRequest<{
           customerRegister: { token: string; username: string };
-        }>(
-          `mutation ($username: String!, $password: String!, $email: String) {
-            customerRegister(username: $username, password: $password, email: $email) {
-              token
-              username
-            }
-          }`,
-          { username, password, email }
-        );
+        }>(CUSTOMER_REGISTER, { username, password, email });
         localStorage.setItem("customer_token", data.customerRegister.token);
         localStorage.setItem("customer_username", data.customerRegister.username);
       } else {
         const data = await graphqlRequest<{
           customerLogin: { token: string; username: string };
-        }>(
-          `mutation ($username: String!, $password: String!) {
-            customerLogin(username: $username, password: $password) {
-              token
-              username
-            }
-          }`,
-          { username, password }
-        );
+        }>(CUSTOMER_LOGIN, { username, password });
         localStorage.setItem("customer_token", data.customerLogin.token);
         localStorage.setItem("customer_username", data.customerLogin.username);
       }

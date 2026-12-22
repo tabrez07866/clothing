@@ -108,3 +108,31 @@ export const TOGGLE_WISHLIST = `
     }
   }
 `;
+
+export const CUSTOMER_REGISTER = `
+  mutation CustomerRegister($username: String!, $password: String!, $email: String) {
+    customerRegister(username: $username, password: $password, email: $email) {
+      token
+      username
+    }
+  }
+`;
+
+export const CUSTOMER_LOGIN = `
+  mutation CustomerLogin($username: String!, $password: String!) {
+    customerLogin(username: $username, password: $password) {
+      token
+      username
+    }
+  }
+`;
+
+export const ADD_REVIEW = `
+  mutation AddReview($productId: ID!, $authorName: String, $rating: Int!, $comment: String) {
+    addReview(productId: $productId, authorName: $authorName, rating: $rating, comment: $comment) {
+      review {
+        id
+      }
+    }
+  }
+`;

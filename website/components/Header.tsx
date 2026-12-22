@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_MY_WISHLIST_IDS } from "@/lib/queries";
 
 function HeaderContent() {
   const pathname = usePathname();
@@ -47,7 +48,7 @@ function HeaderContent() {
         setWishlistCount(0);
         return;
       }
-      graphqlRequest<{ myWishlist: { id: string }[] }>(`{ myWishlist { id } }`)
+      graphqlRequest<{ myWishlist: { product: { id: string } }[] }>(GET_MY_WISHLIST_IDS)
         .then((data) => setWishlistCount((data.myWishlist || []).length))
         .catch(() => {});
     }

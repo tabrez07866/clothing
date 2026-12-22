@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart, ShoppingBag, Trash2, ArrowRight } from "lucide-react";
 import { Loader } from "@/components/Loader";
 import { graphqlRequest } from "../../lib/graphql";
+import { GET_MY_WISHLIST_ITEMS } from "../../lib/queries";
 import { useCart } from "../../context/CartContext";
 import { useWishlist } from "../../context/WishlistContext";
 
@@ -38,21 +39,7 @@ export default function WishlistPage() {
       return;
     }
 
-    graphqlRequest<{ myWishlist: WishlistItem[] }>(
-      `{
-        myWishlist {
-          id
-          product {
-            id
-            name
-            price
-            size
-            stock
-            imageUrl
-          }
-        }
-      }`
-    )
+    graphqlRequest<{ myWishlist: WishlistItem[] }>(GET_MY_WISHLIST_ITEMS)
       .then((data) => {
         setItems(data.myWishlist || []);
       })

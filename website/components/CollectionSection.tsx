@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_COLLECTION_WITH_PRODUCTS } from "@/lib/queries";
 import { ProductCard, type ProductCardData } from "@/components/ProductCard";
 
 type Collection = {
@@ -19,12 +20,7 @@ export function CollectionSection({ slug }: { slug: string }) {
 
   useEffect(() => {
     graphqlRequest<{ collection: Collection | null }>(
-      `query ($slug: String!) {
-        collection(slug: $slug) {
-          id name slug description
-          products { id name price compareAtPrice size stock imageUrl category { name } }
-        }
-      }`,
+      GET_COLLECTION_WITH_PRODUCTS,
       { slug }
     )
       .then((data) => setCollection(data.collection))

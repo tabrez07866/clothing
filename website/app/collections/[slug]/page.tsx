@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpDown, Check, Search, SlidersHorizontal, X } from "lucide-react";
 import { graphqlRequest } from "@/lib/graphql";
+import {
+  GET_CATEGORIES,
+  GET_COLLECTION_META,
+  GET_PAGINATED_COLLECTION_PRODUCTS,
+} from "@/lib/queries";
 import { ProductCard, type ProductCardData } from "@/components/ProductCard";
 import { Loader } from "@/components/Loader";
 
@@ -95,14 +100,12 @@ function CollectionDetailContent() {
             imageUrl: "",
           })
         : graphqlRequest<{ collection: CollectionMeta | null }>(
-            `query ($slug: String!) {
-              collection(slug: $slug) { id name description imageUrl }
-            }`,
+            GET_COLLECTION_META,
             { slug }
           ).then((d) => d.collection);
 
     const catPromise = graphqlRequest<{ categories: { name: string }[] }>(
-      `{ categories { name } }`
+      GET_CATEGORIES
     )
       .then((d) => (d.categories || []).map((c) => c.name))
       .catch(() => [] as string[]);
@@ -136,50 +139,18 @@ function CollectionDetailContent() {
         hasNext: boolean;
         hasPrev: boolean;
       };
-    }>(
-      `query (
-        $slug: String!,
-        $search: String,
-        $size: String,
-        $category: String,
-        $minPrice: Float,
-        $maxPrice: Float,
-        $inStockOnly: Boolean,
-        $sort: String,
-        $page: Int,
-        $perPage: Int
-      ) {
-        paginatedCollectionProducts(
-          slug: $slug,
-          search: $search,
-          size: $size,
-          category: $category,
-          minPrice: $minPrice,
-          maxPrice: $maxPrice,
-          inStockOnly: $inStockOnly,
-          sort: $sort,
-          page: $page,
-          perPage: $perPage
-        ) {
-          totalCount page totalPages hasNext hasPrev
-          items {
-            id name price compareAtPrice size stock imageUrl category { name }
-          }
-        }
-      }`,
-      {
-        slug,
-        search: search || undefined,
-        size: sizeFilter || undefined,
-        category: categoryFilter || undefined,
-        minPrice: minPrice ? Number(minPrice) : undefined,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
-        inStockOnly: inStockOnly || undefined,
-        sort: sort || undefined,
-        page: currentPage,
-        perPage: 12,
-      }
-    )
+    }>(GET_PAGINATED_COLLECTION_PRODUCTS, {
+      slug,
+      search: search || undefined,
+      size: sizeFilter || undefined,
+      category: categoryFilter || undefined,
+      minPrice: minPrice ? Number(minPrice) : undefined,
+      maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      inStockOnly: inStockOnly || undefined,
+      sort: sort || undefined,
+      page: currentPage,
+      perPage: 12,
+    })
       .then((data) => {
         if (cancelled) return;
         const res = data.paginatedCollectionProducts;

@@ -2,6 +2,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { graphqlRequest } from "@/lib/graphql";
+import { CUSTOMER_LOGIN, CUSTOMER_REGISTER } from "@/lib/mutations";
 import { useCart } from "@/context/CartContext";
 
 function LoginContent() {
@@ -25,24 +26,14 @@ function LoginContent() {
     try {
       if (isRegister) {
         const data = await graphqlRequest<{ customerRegister: { token: string; username: string } }>(
-          `mutation ($username: String!, $password: String!, $email: String) {
-            customerRegister(username: $username, password: $password, email: $email) {
-              token
-              username
-            }
-          }`,
+          CUSTOMER_REGISTER,
           { username, password, email }
         );
         localStorage.setItem("customer_token", data.customerRegister.token);
         localStorage.setItem("customer_username", data.customerRegister.username);
       } else {
         const data = await graphqlRequest<{ customerLogin: { token: string; username: string } }>(
-          `mutation ($username: String!, $password: String!) {
-            customerLogin(username: $username, password: $password) {
-              token
-              username
-            }
-          }`,
+          CUSTOMER_LOGIN,
           { username, password }
         );
         localStorage.setItem("customer_token", data.customerLogin.token);

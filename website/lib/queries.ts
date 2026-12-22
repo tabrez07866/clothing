@@ -122,3 +122,152 @@ export const GET_PAGINATED_COLLECTION_PRODUCTS = `
     }
   }
 `;
+
+export const GET_PRODUCTS = `
+  query GetProducts {
+    products {
+      id
+      name
+      price
+      compareAtPrice
+      size
+      stock
+      imageUrl
+      category {
+        name
+      }
+    }
+  }
+`;
+
+export const GET_HOME_TOP_DATA = `
+  query GetHomeTopData {
+    collections {
+      id
+      name
+      slug
+      imageUrl
+      products {
+        id
+      }
+    }
+    shopMeta(keys: ["banner_slider"]) {
+      key
+      value
+    }
+  }
+`;
+
+export const GET_COLLECTIONS_OVERVIEW = `
+  query GetCollectionsOverview {
+    collections {
+      id
+      name
+      slug
+      description
+      imageUrl
+      products {
+        id
+      }
+    }
+  }
+`;
+
+export const GET_PRODUCTS_COVERS = `
+  query GetProductsCovers {
+    products {
+      id
+      imageUrl
+    }
+  }
+`;
+
+export const GET_COLLECTION_META = `
+  query GetCollectionMeta($slug: String!) {
+    collection(slug: $slug) {
+      id
+      name
+      description
+      imageUrl
+    }
+  }
+`;
+
+export const GET_CATEGORIES = `
+  query GetCategories {
+    categories {
+      name
+    }
+  }
+`;
+
+export const GET_COLLECTION_WITH_PRODUCTS = `
+  query GetCollectionWithProducts($slug: String!) {
+    collection(slug: $slug) {
+      id
+      name
+      slug
+      description
+      products {
+        id
+        name
+        price
+        compareAtPrice
+        size
+        stock
+        imageUrl
+        category {
+          name
+        }
+      }
+    }
+  }
+`;
+
+export const GET_PRODUCT_DETAIL = `
+  query GetProductDetail($id: ID!) {
+    product(id: $id) {
+      id
+      name
+      description
+      price
+      compareAtPrice
+      size
+      stock
+      imageUrl
+      galleryImages
+      category {
+        name
+      }
+      reviews {
+        id
+        authorName
+        rating
+        comment
+      }
+      variants {
+        id
+        sku
+        price
+        stock
+        attributes
+      }
+    }
+  }
+`;
+
+export const GET_MY_WISHLIST_ITEMS = `
+  query GetMyWishlistItems {
+    myWishlist {
+      id
+      product {
+        id
+        name
+        price
+        size
+        stock
+        imageUrl
+      }
+    }
+  }
+`;

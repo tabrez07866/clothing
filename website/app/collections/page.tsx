@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { graphqlRequest } from "@/lib/graphql";
+import { GET_COLLECTIONS_OVERVIEW, GET_PRODUCTS_COVERS } from "@/lib/queries";
 
 type Collection = {
     id: string;
@@ -21,11 +22,9 @@ export default function CollectionsPage() {
 
     useEffect(() => {
         Promise.all([
-            graphqlRequest<{ collections: Collection[] }>(
-                `{ collections { id name slug description imageUrl products { id } } }`
-            ),
+            graphqlRequest<{ collections: Collection[] }>(GET_COLLECTIONS_OVERVIEW),
             graphqlRequest<{ products: { id: string; imageUrl: string }[] }>(
-                `{ products { id imageUrl } }`
+                GET_PRODUCTS_COVERS
             ),
         ])
             .then(([colData, prodData]) => {
