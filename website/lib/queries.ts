@@ -86,6 +86,7 @@ export const GET_PAGINATED_COLLECTION_PRODUCTS = `
     $sort: String
     $minPrice: Float
     $maxPrice: Float
+    $minDiscount: Int
     $inStockOnly: Boolean
     $page: Int
     $perPage: Int
@@ -98,6 +99,7 @@ export const GET_PAGINATED_COLLECTION_PRODUCTS = `
       sort: $sort
       minPrice: $minPrice
       maxPrice: $maxPrice
+      minDiscount: $minDiscount
       inStockOnly: $inStockOnly
       page: $page
       perPage: $perPage

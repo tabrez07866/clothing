@@ -4,7 +4,7 @@ from graphene_django import DjangoObjectType
 from django.contrib.auth import authenticate, get_user_model
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.utils.dateparse import parse_datetime
 from django.utils.text import slugify
 import math
@@ -467,6 +467,16 @@ class Query(graphene.ObjectType):
             qs = qs.filter(price__gte=Decimal(str(min_price)))
         if max_price is not None:
             qs = qs.filter(price__lte=Decimal(str(max_price)))
+        if min_discount is not None and min_discount > 0:
+            safe_discount = min(int(min_discount), 95)
+            multiplier = (Decimal("100") - Decimal(safe_discount)) / Decimal("100")
+            qs = qs.filter(
+                compare_at_price__isnull=False,
+                compare_at_price__gt=0,
+            ).filter(
+                compare_at_price__gt=F("price"),
+                price__lte=F("compare_at_price") * multiplier,
+            )
         if in_stock_only:
             qs = qs.filter(stock__gt=0)
 
@@ -487,6 +497,7 @@ class Query(graphene.ObjectType):
         category=graphene.String(required=False),
         min_price=graphene.Float(required=False),
         max_price=graphene.Float(required=False),
+        min_discount=graphene.Int(required=False),
         in_stock_only=graphene.Boolean(required=False),
         sort=graphene.String(required=False),
         page=graphene.Int(required=False),
@@ -502,6 +513,7 @@ class Query(graphene.ObjectType):
         category=None,
         min_price=None,
         max_price=None,
+        min_discount=None,
         in_stock_only=False,
         sort=None,
         page=1,
@@ -527,6 +539,16 @@ class Query(graphene.ObjectType):
             qs = qs.filter(price__gte=Decimal(str(min_price)))
         if max_price is not None:
             qs = qs.filter(price__lte=Decimal(str(max_price)))
+        if min_discount is not None and min_discount > 0:
+            safe_discount = min(int(min_discount), 95)
+            multiplier = (Decimal("100") - Decimal(safe_discount)) / Decimal("100")
+            qs = qs.filter(
+                compare_at_price__isnull=False,
+                compare_at_price__gt=0,
+            ).filter(
+                compare_at_price__gt=F("price"),
+                price__lte=F("compare_at_price") * multiplier,
+            )
         if in_stock_only:
             qs = qs.filter(stock__gt=0)
 

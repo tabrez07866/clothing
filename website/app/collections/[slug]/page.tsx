@@ -21,6 +21,14 @@ type CollectionMeta = {
 };
 
 const SIZES = ["", "S", "M", "L", "XL"];
+const DISCOUNT_OPTIONS = [
+  { val: "", label: "All Products" },
+  { val: "10", label: "Min. 10% Off" },
+  { val: "20", label: "Min. 20% Off" },
+  { val: "30", label: "Min. 30% Off" },
+  { val: "50", label: "Min. 50% Off" },
+];
+const ALLOWED_DISCOUNT_VALUES = new Set(["10", "20", "30", "50"]);
 
 function CollectionDetailContent() {
   const { slug } = useParams<{ slug: string }>();
@@ -46,6 +54,8 @@ function CollectionDetailContent() {
   const inStockOnly = searchParams.get("inStock") === "1";
   const minPrice = searchParams.get("minPrice") || "";
   const maxPrice = searchParams.get("maxPrice") || "";
+  const rawDiscount = searchParams.get("minDiscount") || "";
+  const minDiscount = ALLOWED_DISCOUNT_VALUES.has(rawDiscount) ? rawDiscount : "";
   const currentPage = Math.max(1, Number(searchParams.get("page") || "1") || 1);
 
   function setFilterParam(updates: Record<string, string | null>, resetPage = true) {
@@ -81,6 +91,9 @@ function CollectionDetailContent() {
   }
   function setPriceRange(min: string, max: string) {
     setFilterParam({ minPrice: min || null, maxPrice: max || null });
+  }
+  function setMinDiscount(val: string) {
+    setFilterParam({ minDiscount: val && ALLOWED_DISCOUNT_VALUES.has(val) ? val : null });
   }
   function clearAllFilters() {
     router.replace(pathname, { scroll: false });
@@ -146,6 +159,7 @@ function CollectionDetailContent() {
       category: categoryFilter || undefined,
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      minDiscount: minDiscount ? Number(minDiscount) : undefined,
       inStockOnly: inStockOnly || undefined,
       sort: sort || undefined,
       page: currentPage,
@@ -176,7 +190,7 @@ function CollectionDetailContent() {
     return () => {
       cancelled = true;
     };
-  }, [slug, search, sizeFilter, categoryFilter, minPrice, maxPrice, inStockOnly, sort, currentPage]);
+  }, [slug, search, sizeFilter, categoryFilter, minPrice, maxPrice, minDiscount, inStockOnly, sort, currentPage]);
 
   if (loadingMeta) {
     return (
@@ -207,6 +221,7 @@ function CollectionDetailContent() {
     (sizeFilter ? 1 : 0) +
     (categoryFilter ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
+    (minDiscount ? 1 : 0) +
     (minPrice || maxPrice ? 1 : 0);
   const hasActiveFilter = activeFilterCount > 0 || Boolean(sort);
 
@@ -404,6 +419,29 @@ function CollectionDetailContent() {
               />
             </div>
           </div>
+
+          <div className="border-t border-stone-100 pt-4">
+            <p className="mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
+              Discount
+            </p>
+            <div className="space-y-1.5 text-xs">
+              {DISCOUNT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.val || "all-deals"}
+                  type="button"
+                  onClick={() => setMinDiscount(minDiscount === opt.val ? "" : opt.val)}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-medium transition ${
+                    minDiscount === opt.val
+                      ? "bg-stone-900 text-white"
+                      : "text-stone-700 hover:bg-stone-100"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {minDiscount === opt.val && <Check className="h-3.5 w-3.5" />}
+                </button>
+              ))}
+            </div>
+          </div>
         </aside>
 
         {/* Right: Product Grid */}
@@ -420,6 +458,13 @@ function CollectionDetailContent() {
                       key: "price",
                       label: `Price: $${minPrice || "0"} – $${maxPrice || "∞"}`,
                       clear: () => setPriceRange("", ""),
+                    }
+                  : null,
+                minDiscount
+                  ? {
+                      key: "discount",
+                      label: `Min. ${minDiscount}% Off`,
+                      clear: () => setMinDiscount(""),
                     }
                   : null,
                 sort
@@ -707,6 +752,28 @@ function CollectionDetailContent() {
                     onChange={(e) => setPriceRange(minPrice, e.target.value)}
                     className="w-1/2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm outline-none focus:border-stone-900 focus:bg-white"
                   />
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
+                  Discount
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {DISCOUNT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.val || "all-deals"}
+                      type="button"
+                      onClick={() => setMinDiscount(minDiscount === opt.val ? "" : opt.val)}
+                      className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+                        minDiscount === opt.val
+                          ? "bg-stone-900 text-white"
+                          : "border border-stone-200 bg-stone-50 text-stone-700"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
