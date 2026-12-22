@@ -123,48 +123,38 @@ export default function CheckoutPage() {
             setSubmitting(true);
             setError("");
 
-            const createdOrderIds: string[] = [];
-            for (const item of cart) {
-                for (let i = 0; i < item.quantity; i++) {
-                    const orderRes = await graphqlRequest<{
-                        createOrder: { order: { id: string } };
-                    }>(
-                        `mutation (
-              $productId: ID!,
-              $customerName: String,
-              $phone: String,
-              $shippingAddress: String,
-              $city: String,
-              $pincode: String,
-              $couponCode: String
-            ) {
-              createOrder(
-                productId: $productId,
-                customerName: $customerName,
-                phone: $phone,
-                shippingAddress: $shippingAddress,
-                city: $city,
-                pincode: $pincode,
-                couponCode: $couponCode
-              ) {
-                order { id }
-              }
-            }`,
-                        {
-                            productId: item.productId,
-                            customerName: fullName.trim(),
-                            phone: phone.trim(),
-                            shippingAddress: address.trim(),
-                            city: city.trim(),
-                            pincode: pincode.trim(),
-                            couponCode: appliedCoupon?.code || "",
-                        }
-                    );
-                    if (orderRes.createOrder?.order?.id) {
-                        createdOrderIds.push(orderRes.createOrder.order.id);
-                    }
+            const checkoutRes = await graphqlRequest<{
+                checkoutCart: { orders: { id: string }[] };
+            }>(
+                `mutation (
+                  $customerName: String,
+                  $phone: String,
+                  $shippingAddress: String,
+                  $city: String,
+                  $pincode: String,
+                  $couponCode: String
+                ) {
+                  checkoutCart(
+                    customerName: $customerName,
+                    phone: $phone,
+                    shippingAddress: $shippingAddress,
+                    city: $city,
+                    pincode: $pincode,
+                    couponCode: $couponCode
+                  ) {
+                    orders { id }
+                  }
+                }`,
+                {
+                    customerName: fullName.trim(),
+                    phone: phone.trim(),
+                    shippingAddress: address.trim(),
+                    city: city.trim(),
+                    pincode: pincode.trim(),
+                    couponCode: appliedCoupon?.code || "",
                 }
-            }
+            );
+            const createdOrderIds = (checkoutRes.checkoutCart?.orders || []).map((o) => o.id);
 
             if (saveAddress) {
                 graphqlRequest(

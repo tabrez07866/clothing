@@ -22,6 +22,8 @@ from .models import (
     Collection,
     Coupon,
     CustomerProfile,
+    Cart,
+    CartItem
 )
 
 signer = TimestampSigner()
@@ -190,6 +192,27 @@ class CustomerProfileType(DjangoObjectType):
     class Meta:
         model = CustomerProfile
         fields = ("id", "full_name", "phone", "shipping_address", "city", "pincode", "updated_at")
+
+class CartItemType(DjangoObjectType):
+    class Meta:
+        model = CartItem
+        fields = ("id","product","variant_label","quantity")
+
+class CartType(DjangoObjectType):
+    subtotal = graphene.Float()
+    total_items = graphene.Int()
+
+    class Meta:
+        model = Cart
+        fields = ("id","items","updated_at")
+    
+    def resolve_subtotal(self,info):
+        return float(
+            sum(item.product.price*item.quantity for item in self.items.select_related("product"))
+        )
+    
+    def resolve_total_items(self, info):
+        return sum(item.quantity for item in self.items.all())
 
 
 # ====================================================================
@@ -365,6 +388,15 @@ class Query(graphene.ObjectType):
         return qs.order_by("key")
 
     my_wishlist = graphene.List(WishlistType)
+
+    my_cart = graphene.Field(CartType)
+    
+    def resolve_my_cart(root,info):
+        user = get_current_user(info)
+        if not user:
+            return None
+        cart,_ = Cart.objects.get_or_create(user=user)
+        return cart
 
     def resolve_my_wishlist(root,info):
         user=get_current_user(info)
@@ -1093,6 +1125,189 @@ class UpdateMyProfile(graphene.Mutation):
         profile.save()
         return UpdateMyProfile(profile=profile)
 
+class CartMergeInput(graphene.InputObjectType):
+    product_id = graphene.ID(required=True)
+    variant_label = graphene.String(required=False)
+    quantity = graphene.Int(required=True)
+
+class AddToCart(graphene.Mutation):
+    class Arguments:
+        product_id = graphene.ID(required=True)
+        variant_label = graphene.String(required=False)
+        quantity = graphene.Int(required=False)
+
+    cart = graphene.Field(CartType)
+
+    def mutate(root,info,product_id,variant_label="",quantity=1):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Authentication required")
+        qty = max(1,int(quantity or 1))
+        label = (variant_label or "")[:120]
+
+        with transaction.atomic():
+            product = Product.objects.get(pk=product_id)
+            if product.stock<1:
+                raise Exception("out of stock")
+            cart,_=Cart.objects.get_or_create(user=user)
+            item,created = CartItem.objects.select_for_update().get_or_create(
+                cart=cart,
+                product=product,
+                variant_label=label,
+                defaults={"quantity":min(qty,product.stock)},
+            )
+            if not created:
+                item.quantity = min(item.quantity + qty,product.stock)
+                item.save()
+        return AddToCart(cart=cart)
+
+class UpdateCartItem(graphene.Mutation):
+    class Arguments:
+        product_id = graphene.ID(required=True)
+        variant_label = graphene.String(required=False)
+        quantity = graphene.Int(required=True)
+
+    cart = graphene.Field(CartType)
+
+    def mutate(root,info,product_id,quantity,variant_label=""):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Authentication required")
+        cart , _ = Cart.objects.get_or_create(user=user)
+        label = (variant_label or "")[:120]
+
+        if quantity <= 0:
+            CartItem.objects.filter(cart=cart,product_id=product_id,variant_label=label).delete()
+        else:
+            product = Product.objects.get(pk=product_id)
+            item, created = CartItem.objects.get_or_create(
+                cart=cart,
+                product=product,
+                variant_label=label,
+                defaults={"quantity": min(quantity, product.stock)},
+            )
+            if not created:
+                item.quantity = min(quantity,product.stock)
+                item.save()
+        return UpdateCartItem(cart=cart)
+
+class MergeCart(graphene.Mutation):
+    class Arguments:
+        items=graphene.List(CartMergeInput,required=True)
+    
+    cart=graphene.Field(CartType)
+
+    def mutate(root,info,items):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Authentication required")
+        cart,_=Cart.objects.get_or_create(user=user)
+
+        with transaction.atomic():
+            for entry in items:
+                product=Product.objects.filter(pk=entry.product_id).first()
+
+                if not product or product.stock<1:
+                    continue
+                label = (entry.variant_label or "")[:120]
+                qty = max(1, int(entry.quantity))
+
+                item,created = CartItem.objects.select_for_update().get_or_create(
+                    cart=cart,
+                    product=product,
+                    variant_label=label,
+                    defaults = {"quantity":min(qty,product.stock)}
+                )
+
+                if not created:
+                    item.quantity = min(max(item.quantity,qty),product.stock)
+                    item.save()
+        return MergeCart(cart=cart)
+
+
+class CheckoutCart(graphene.Mutation):
+    class Arguments:
+        customer_name = graphene.String(required=False)
+        phone = graphene.String(required=False)
+        shipping_address = graphene.String(required=False)
+        city = graphene.String(required=False)
+        pincode = graphene.String(required=False)
+        coupon_code = graphene.String(required=False)
+
+    orders = graphene.List(OrderType)
+
+    def mutate(
+        root,
+        info,
+        customer_name="Guest",
+        phone="",
+        shipping_address="",
+        city="",
+        pincode="",
+        coupon_code="",
+    ):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Please log in to place an order")
+
+        with transaction.atomic():
+            cart = Cart.objects.select_for_update().filter(user=user).first()
+
+            if not cart or not cart.items.exists():
+                raise Exception("Your cart is empty")
+            
+            cart_items = list(cart.items.select_related("product").order_by("id"))
+            subtotal = sum(ci.product.price*ci.quantity for ci in cart_items)
+
+            coupon = None
+            discount_pct=Decimal("0")
+            clean_code = (coupon_code or "").strip().upper()
+            if clean_code:
+                coupon = Coupon.objects.select_for_update().filter(code=clean_code).first()
+
+                if not coupon:
+                    raise Exception("Invalid coupon code")
+                ok,msg = coupon.is_valid_for(subtotal)
+
+                if not ok:
+                    raise Exception(msg)
+                
+                discount_pct  = Decimal(coupon.discount_percent)
+                coupon.used_count+=1
+                coupon.save()
+
+            created_orders=[]
+            for ci in cart_items:
+                product=Product.objects.select_for_update().get(pk=ci.product_id)
+
+                if product.stock < ci.quantity:
+                    raise Exception(f"Only {product.stock} left for {product.name}")
+                product.stock -= ci.quantity
+                product.save()
+
+                item_discount = (
+                    product.price * discount_pct / Decimal("100")
+                ).quantize(Decimal("0.01"))
+                item_final = max(Decimal("0.00"),product.price-item_discount)
+
+                for _ in range(ci.quantity):
+                    created_orders.append(
+                        Order.objects.create(
+                            product=product,
+                            user=user,
+                            customer_name=(customer_name or user.username)[:120],
+                            phone=(phone or "")[:20],
+                            shipping_address=(shipping_address or "")[:500],
+                            city=(city or "")[:80],
+                            pincode=(pincode or "")[:20],
+                            coupon_code=coupon.code if coupon else "",
+                            discount_amount=item_discount,
+                            final_price=item_final,
+                        )
+                    )
+
+            cart.items.all().delete()
+        return CheckoutCart(orders=created_orders)
 
 
 
@@ -1121,6 +1336,10 @@ class Mutation(graphene.ObjectType):
     toggle_coupon = ToggleCoupon.Field()
     delete_coupon = DeleteCoupon.Field()
     update_my_profile = UpdateMyProfile.Field()
+    add_to_cart = AddToCart.Field()
+    update_cart_item = UpdateCartItem.Field()
+    merge_cart = MergeCart.Field()
+    checkout_cart = CheckoutCart.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
