@@ -12,6 +12,7 @@ import {
   VipOfferBanner,
 } from "@/components/HomeShowcaseSections";
 import { ProductCard, type ProductCardData } from "@/components/ProductCard";
+import { RecentlyViewedSection } from "@/components/RecentlyViewedSection";
 
 type CollectionCard = {
   id: string;
@@ -335,6 +336,9 @@ export default function ShopPage() {
 
         {/* Editorial Lookbook Split Section */}
         <LookbookSection />
+
+        {/* Recently Viewed Strip for Returning Shoppers */}
+        <RecentlyViewedSection />
 
         {/* VIP Insider 15% Off Banner */}
         <VipOfferBanner />

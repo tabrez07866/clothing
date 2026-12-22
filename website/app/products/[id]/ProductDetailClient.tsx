@@ -23,6 +23,8 @@ import { useWishlist } from "@/context/WishlistContext";
 import { Loader } from "@/components/Loader";
 import { optimizeImage } from "@/lib/image";
 import { CollectionSection } from "@/components/CollectionSection";
+import { ProductCard, type ProductCardData } from "@/components/ProductCard";
+import { RecentlyViewedSection, recordRecentlyViewed } from "@/components/RecentlyViewedSection";
 import { trackEvent } from "@/lib/analytics";
 
 type Review = { id: string; authorName: string; rating: number; comment: string };
@@ -77,6 +79,8 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
     const [pincode, setPincode] = useState("");
     const [deliveryMsg, setDeliveryMsg] = useState("");
     const [openInfo, setOpenInfo] = useState<"fabric" | "shipping" | "fit" | null>("fabric");
+    const [relatedProducts, setRelatedProducts] = useState<ProductCardData[]>([]);
+    const [relatedLoading, setRelatedLoading] = useState(false);
     const { addToCart, openCart } = useCart();
     const { isWishlisted, isToggling, toggleWishlist } = useWishlist();
 
@@ -109,6 +113,58 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
             fetchProduct();
         }
     }, [id, initialProduct]);
+
+    useEffect(() => {
+        if (!product?.id) return;
+        recordRecentlyViewed(product);
+        let cancelled = false;
+
+        async function fetchRelated() {
+            try {
+                setRelatedLoading(true);
+                const categoryName = product?.category?.name || null;
+                const query = `query ($slug: String!, $category: String, $perPage: Int) {
+                    paginatedCollectionProducts(slug: $slug, category: $category, perPage: $perPage) {
+                        items { id name price compareAtPrice size stock imageUrl category { name } }
+                    }
+                }`;
+
+                const res = await graphqlRequest<{
+                    paginatedCollectionProducts: { items: ProductCardData[] };
+                }>(query, { slug: "all", category: categoryName, perPage: 8 });
+
+                const items = (res.paginatedCollectionProducts?.items || []).filter(
+                    (p) => p.id !== product?.id
+                );
+
+                if (items.length < 2 && categoryName) {
+                    const fallback = await graphqlRequest<{
+                        paginatedCollectionProducts: { items: ProductCardData[] };
+                    }>(query, { slug: "all", category: null, perPage: 8 });
+                    const seen = new Set(items.map((p) => p.id));
+                    for (const item of fallback.paginatedCollectionProducts?.items || []) {
+                        if (item.id !== product?.id && !seen.has(item.id)) {
+                            items.push(item);
+                            seen.add(item.id);
+                        }
+                    }
+                }
+
+                if (!cancelled) {
+                    setRelatedProducts(items.slice(0, 4));
+                }
+            } catch {
+                // Non-critical recommendation strip
+            } finally {
+                if (!cancelled) setRelatedLoading(false);
+            }
+        }
+
+        fetchRelated();
+        return () => {
+            cancelled = true;
+        };
+    }, [product?.id, product?.category?.name]);
 
     useEffect(() => {
         if (!product) return;
@@ -913,6 +969,55 @@ function ProductDetail({ initialProduct = null }: { initialProduct?: Product | n
                     </ul>
                 )}
             </section>
+
+            {/* You May Also Like (Same Category / Catalog) */}
+            {(relatedLoading || relatedProducts.length > 0) && (
+                <section className="mt-12 border-t border-stone-200 pt-10">
+                    <div className="mb-5 flex items-end justify-between gap-2">
+                        <div>
+                            <p className="text-[11px] font-semibold tracking-[0.2em] text-amber-800 uppercase">
+                                Curated For You
+                            </p>
+                            <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900">
+                                You May Also Like
+                            </h2>
+                        </div>
+                        <Link
+                            href={
+                                product.category?.name
+                                    ? `/collections/all?category=${encodeURIComponent(product.category.name)}`
+                                    : "/collections/all"
+                            }
+                            className="text-sm font-semibold text-stone-800 transition hover:text-amber-800 hover:underline"
+                        >
+                            View More →
+                        </Link>
+                    </div>
+                    {relatedLoading ? (
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                            {Array.from({ length: 4 }).map((_, idx) => (
+                                <div
+                                    key={idx}
+                                    className="animate-pulse rounded-2xl border border-stone-200/80 bg-white p-3 sm:p-4"
+                                >
+                                    <div className="mb-3 aspect-square w-full rounded-xl bg-stone-200/80" />
+                                    <div className="h-4 w-3/4 rounded bg-stone-200/80" />
+                                    <div className="mt-2 h-4 w-16 rounded bg-stone-200/80" />
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                            {relatedProducts.map((item) => (
+                                <ProductCard key={item.id} product={item} />
+                            ))}
+                        </div>
+                    )}
+                </section>
+            )}
+
+            {/* Recently Viewed Strip */}
+            <RecentlyViewedSection excludeId={product.id} />
 
             {/* Sticky Mobile Bottom Bar */}
             <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-stone-200 bg-white/95 px-4 py-3 backdrop-blur-md md:hidden">
