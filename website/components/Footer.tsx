@@ -235,7 +235,7 @@ export function Footer() {
       {/* Bottom Legal & Payment Strip */}
       <div className="border-t border-stone-800/80 bg-black/20">
         <div className="flex w-full flex-col items-center justify-between gap-3 px-4 py-5 text-xs text-stone-400 sm:flex-row sm:px-8 lg:px-14">
-          <p>© {new Date().getFullYear()} HAUTECLOTH Atelier. All rights reserved.</p>
+          <p>© 2026 HAUTECLOTH Atelier. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-2">
             {["VISA", "MASTERCARD", "UPI", "COD"].map((method) => (
               <span
