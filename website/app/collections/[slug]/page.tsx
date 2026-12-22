@@ -562,17 +562,17 @@ function CollectionDetailContent() {
         </div>
       </div>
 
-      {/* Mobile Floating Filter & Sort Pill */}
-      <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center divide-x divide-stone-700 rounded-full bg-stone-900/95 px-2 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md lg:hidden">
+      {/* Mobile Floating Filter & Sort Bar */}
+      <div className="fixed bottom-4 left-1/2 z-40 grid w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 grid-cols-2 divide-x divide-stone-700 rounded-2xl bg-stone-900/95 text-sm font-semibold text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={() => setMobileSheet("filter")}
-          className="flex items-center gap-1.5 px-4 py-1.5 active:scale-95"
+          className="flex min-h-[50px] items-center justify-center gap-2 px-5 py-3 transition active:scale-95"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <SlidersHorizontal className="h-4 w-4" />
           <span>Filter</span>
           {activeFilterCount > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-stone-900">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-stone-900">
               {activeFilterCount}
             </span>
           )}
@@ -580,11 +580,11 @@ function CollectionDetailContent() {
         <button
           type="button"
           onClick={() => setMobileSheet("sort")}
-          className="flex items-center gap-1.5 px-4 py-1.5 active:scale-95"
+          className="flex min-h-[50px] items-center justify-center gap-2 px-5 py-3 transition active:scale-95"
         >
-          <ArrowUpDown className="h-3.5 w-3.5" />
+          <ArrowUpDown className="h-4 w-4" />
           <span>Sort</span>
-          {sort && <span className="h-2 w-2 rounded-full bg-amber-400" />}
+          {sort && <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />}
         </button>
       </div>
 
@@ -613,7 +613,8 @@ function CollectionDetailContent() {
             <button
               type="button"
               onClick={() => setMobileSheet(null)}
-              className="rounded-full p-1 text-stone-500 hover:bg-stone-100"
+              aria-label="Close"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100"
             >
               <X className="h-5 w-5" />
             </button>
