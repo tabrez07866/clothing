@@ -201,6 +201,13 @@ function HeaderContent() {
                       <p className="truncate text-sm font-semibold text-stone-900">{username}</p>
                     </div>
                     <Link
+                      href="/account"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"
+                    >
+                      My Account
+                    </Link>
+                    <Link
                       href="/orders"
                       onClick={() => setUserMenuOpen(false)}
                       className="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"

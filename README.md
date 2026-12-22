@@ -90,8 +90,9 @@ erDiagram
 * **`Collection`** (`name`, `slug` unique, `description`, `image_url`, `is_active`, `products` M2M → `Product`, `created_at`): Curated collections (e.g., `best-sellers`) managed from the dashboard.
 * **`Coupon`** (`code` unique, `discount_percent`, `min_order_amount`, `max_uses`, `used_count`, `active`, `expires_at`): Promo codes validated via `is_valid_for(subtotal)`.
 
-### 2. Orders, Reviews & Wishlist
-* **`Order`** (`product` FK, `user` FK nullable, `customer_name`, `phone`, `shipping_address`, `city`, `pincode`, `coupon_code`, `discount_amount`, `final_price`, `status`, `created_at`): Stores each ordered item, shipping address, and any applied coupon discount.
+### 2. Orders, Profiles, Reviews & Wishlist
+* **`Order`** (`product` FK, `user` FK nullable, `customer_name`, `phone`, `shipping_address`, `city`, `pincode`, `coupon_code`, `discount_amount`, `final_price`, `tracking_number`, `courier_name`, `status`, `created_at`): Stores each ordered item, shipping address, coupon discount, and delivery tracking info.
+* **`CustomerProfile`** (`user` OneToOneField, `full_name`, `phone`, `shipping_address`, `city`, `pincode`, `updated_at`): Saves a customer's default shipping details for 1-click checkout pre-fill.
 * **`Review`** (`product` FK with `related_name="reviews"`, `author_name`, `rating`, `comment`, `created_at`): Shown on `/products/[id]` and used in `AggregateRating` JSON-LD.
 * **`Wishlist`** (`user` FK, `product` FK, `created_at`): `Meta.unique_together = ("user", "product")` prevents duplicate saves.
 
@@ -133,6 +134,16 @@ erDiagram
 3. **How Checkout Applies It (`/checkout`):**
    * Customer enters the code in the **Promo code** box and clicks **Apply**, which calls `validateCoupon(code, subtotal)` to preview the discount and `finalTotal`.
    * When clicking **Place Order**, `checkout/page.tsx` passes `couponCode` to `createOrder`, and the backend re-validates the coupon inside `transaction.atomic()` before creating the `Order` so client-side totals cannot be spoofed.
+
+### 3. Order Tracking, Saved Addresses & Printable Receipt
+1. **Saved Addresses (`/account` & `/checkout`):** Logged-in customers can save their phone and shipping address on `/account` (`myProfile` / `updateMyProfile`), or check *"Save this address to my account"* on `/checkout`. Future checkouts auto-fill these fields.
+2. **Printable Receipt (`/checkout`):** After `createOrder` succeeds, `/checkout` renders an **Order Confirmed** receipt with order reference IDs, itemized totals, coupon discount, delivery estimate, and a **Print Receipt** button (`window.print()`).
+3. **Live Order Tracking (`/orders`):** Admins update order status (`Pending` → `Confirmed` → `Shipped` → `Delivered`) and save **Courier** + **Tracking ID** in `dashboard/app/orders/page.tsx` (`updateOrderStatus`). Customers see a 4-step progress timeline and tracking badge on `/orders`.
+
+### 4. Product Discovery & Footer
+* **You May Also Like (`ProductDetailClient.tsx`):** Fetches up to 4 related products from the same category via `paginatedCollectionProducts` (with catalog fallback) below reviews.
+* **Recently Viewed (`RecentlyViewedSection.tsx`):** Records viewed products in `localStorage` (`hautecloth_recently_viewed`) and renders a 4-card strip on the homepage and PDP.
+* **Footer (`Footer.tsx`):** Full-width dark editorial footer with newsletter signup, **Follow Us** social icons row (Instagram, X, Facebook, YouTube, WhatsApp), store/policy links, and payment badges.
 
 ---
 
@@ -183,10 +194,11 @@ erDiagram
 | `/` | `website/app/page.tsx` | Hero slider (clickable collection links), `PromoDealsStrip`, `TrustStrip`, Shop by Collection, Best Sellers, Featured Pieces, `LookbookSection`, `VipOfferBanner` |
 | `/collections` | `website/app/collections/page.tsx` | Overview of **All Products** (`/collections/all`) and all curated collections |
 | `/collections/[slug]` | `website/app/collections/[slug]/page.tsx` | Backend-filtered, sorted, and paginated (12/page) catalog with URL-synced filters, removable chips, desktop sidebar, and mobile bottom sheet |
-| `/products/[id]` | `website/app/products/[id]/page.tsx` | SSR SEO PDP with sticky multi-image gallery + hover zoom + fullscreen lightbox, inline `AuthModal` wishlist, share menu (WhatsApp/X/Facebook/Copy), pincode check, variants, reviews |
-| `/checkout` | `website/app/checkout/page.tsx` | Shipping address form, promo code (`validateCoupon`) apply/remove, & order summary with product thumbnails |
+| `/products/[id]` | `website/app/products/[id]/page.tsx` | SSR SEO PDP with sticky multi-image gallery + hover zoom + fullscreen lightbox, inline `AuthModal` wishlist, share menu (WhatsApp/X/Facebook/Copy), pincode check, variants, reviews, **You May Also Like**, & **Recently Viewed** |
+| `/checkout` | `website/app/checkout/page.tsx` | Auto-prefilled shipping form, promo code (`validateCoupon`) apply/remove, & **Order Confirmed / Printable Receipt** view |
+| `/account` | `website/app/account/page.tsx` | Customer profile & saved shipping address manager (`myProfile` / `updateMyProfile`) |
 | `/wishlist` | `website/app/wishlist/page.tsx` | Saved items with shimmer loading, `<Loader />` remove button, and Move to Cart |
-| `/orders` | `website/app/orders/page.tsx` | Authenticated customer order history with thumbnails and cancellation |
+| `/orders` | `website/app/orders/page.tsx` | Authenticated customer order history with 4-step tracking timeline, courier/tracking ID, thumbnails, and cancellation |
 | `/login` | `website/app/login/page.tsx` | Customer Sign In / Sign Up (also available inline via `AuthModal` popup) |
 | `/privacy`, `/terms`, `/copyright` | `website/app/*/page.tsx` | Privacy Policy, Terms of Service, Copyright & DMCA Policy |
 
@@ -197,7 +209,7 @@ erDiagram
 | `/products` | `dashboard/app/products/page.tsx` | Create, **Edit** (name, description, price, **compare-at price**, size, category, main image, multi-image gallery), restock, delete products & variants |
 | `/coupons` | `dashboard/app/coupons/page.tsx` | Create, enable/disable, and delete promo codes (`discountPercent`, `minOrderAmount`, `maxUses`, `expiresAt`) |
 | `/collections` | `dashboard/app/collections/page.tsx` | Create, edit, toggle active, and pick products for collections |
-| `/orders` | `dashboard/app/orders/page.tsx` | View orders with thumbnails, customer phone & shipping address, update status, cancel |
+| `/orders` | `dashboard/app/orders/page.tsx` | View orders with thumbnails, customer phone & shipping address, update status (`Pending`/`Confirmed`/`Shipped`/`Delivered`), save **Courier & Tracking ID**, cancel |
 | `/media` | `dashboard/app/media/page.tsx` | Upload images to Cloudinary, copy URLs, and **Delete** images from Cloudinary |
 | `/shop-meta` | `dashboard/app/shop-meta/page.tsx` | Key-Value / Raw JSON editor for `ShopMeta` (`banner_slider`, etc.) |
 | `/access` | `dashboard/app/access/page.tsx` | Staff menu permission management (`DashboardMenu`) |

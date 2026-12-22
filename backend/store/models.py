@@ -49,6 +49,8 @@ class Order(models.Model):
     coupon_code = models.CharField(max_length=30, blank=True, default="")
     discount_amount = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     final_price = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    tracking_number = models.CharField(max_length=80, blank=True, default="")
+    courier_name = models.CharField(max_length=60, blank=True, default="")
     status = models.CharField(max_length=20,default="Pending")
     created_at=models.DateTimeField(auto_now_add=True)
 
@@ -185,3 +187,18 @@ class Coupon(models.Model):
 
     def __str__(self):
         return f"{self.code} ({self.discount_percent}% OFF)"
+
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile"
+    )
+    full_name = models.CharField(max_length=120, blank=True, default="")
+    phone = models.CharField(max_length=20, blank=True, default="")
+    shipping_address = models.TextField(blank=True, default="")
+    city = models.CharField(max_length=80, blank=True, default="")
+    pincode = models.CharField(max_length=20, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Profile({self.user.username})"

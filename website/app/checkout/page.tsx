@@ -3,10 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCart } from "@/context/CartContext";
+import { CheckCircle2, Printer } from "lucide-react";
+import { useCart, type CartItem } from "@/context/CartContext";
 import { graphqlRequest } from "@/lib/graphql";
 import { trackEvent } from "@/lib/analytics";
 import { Loader } from "@/components/Loader";
+
+type OrderReceipt = {
+    orderIds: string[];
+    items: CartItem[];
+    subtotal: number;
+    discountAmount: number;
+    couponCode?: string;
+    total: number;
+    fullName: string;
+    phone: string;
+    address: string;
+    city: string;
+    pincode: string;
+};
 
 export default function CheckoutPage() {
     const router = useRouter();
@@ -17,8 +32,10 @@ export default function CheckoutPage() {
     const [address, setAddress] = useState("");
     const [city, setCity] = useState("");
     const [pincode, setPincode] = useState("");
+    const [saveAddress, setSaveAddress] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [receipt, setReceipt] = useState<OrderReceipt | null>(null);
     const [couponInput, setCouponInput] = useState("");
     const [couponLoading, setCouponLoading] = useState(false);
     const [couponError, setCouponError] = useState("");
@@ -39,6 +56,28 @@ export default function CheckoutPage() {
         }
         const savedName = localStorage.getItem("customer_username");
         if (savedName) setFullName(savedName);
+
+        graphqlRequest<{
+            myProfile: {
+                fullName: string;
+                phone: string;
+                shippingAddress: string;
+                city: string;
+                pincode: string;
+            };
+        }>(`{ myProfile { fullName phone shippingAddress city pincode } }`)
+            .then((data) => {
+                const p = data.myProfile;
+                if (!p) return;
+                if (p.fullName) setFullName(p.fullName);
+                if (p.phone) setPhone(p.phone);
+                if (p.shippingAddress) setAddress(p.shippingAddress);
+                if (p.city) setCity(p.city);
+                if (p.pincode) setPincode(p.pincode);
+            })
+            .catch(() => {
+                // Ignore if profile not yet created
+            });
     }, [router]);
 
     async function handleApplyCoupon() {
@@ -84,9 +123,12 @@ export default function CheckoutPage() {
             setSubmitting(true);
             setError("");
 
+            const createdOrderIds: string[] = [];
             for (const item of cart) {
                 for (let i = 0; i < item.quantity; i++) {
-                    await graphqlRequest(
+                    const orderRes = await graphqlRequest<{
+                        createOrder: { order: { id: string } };
+                    }>(
                         `mutation (
               $productId: ID!,
               $customerName: String,
@@ -118,11 +160,31 @@ export default function CheckoutPage() {
                             couponCode: appliedCoupon?.code || "",
                         }
                     );
+                    if (orderRes.createOrder?.order?.id) {
+                        createdOrderIds.push(orderRes.createOrder.order.id);
+                    }
                 }
             }
 
+            if (saveAddress) {
+                graphqlRequest(
+                    `mutation ($fullName: String, $phone: String, $shippingAddress: String, $city: String, $pincode: String) {
+                      updateMyProfile(fullName: $fullName, phone: $phone, shippingAddress: $shippingAddress, city: $city, pincode: $pincode) {
+                        profile { id }
+                      }
+                    }`,
+                    {
+                        fullName: fullName.trim(),
+                        phone: phone.trim(),
+                        shippingAddress: address.trim(),
+                        city: city.trim(),
+                        pincode: pincode.trim(),
+                    }
+                ).catch(() => {});
+            }
+
             trackEvent("purchase", {
-                transaction_id: `ORD-${Date.now()}`,
+                transaction_id: createdOrderIds[0] || `ORD-${Date.now()}`,
                 currency: "USD",
                 value: payableTotal,
                 coupon: appliedCoupon?.code || undefined,
@@ -135,14 +197,137 @@ export default function CheckoutPage() {
                 })),
             });
 
+            setReceipt({
+                orderIds: createdOrderIds,
+                items: [...cart],
+                subtotal: total,
+                discountAmount: appliedCoupon?.discountAmount || 0,
+                couponCode: appliedCoupon?.code,
+                total: payableTotal,
+                fullName: fullName.trim(),
+                phone: phone.trim(),
+                address: address.trim(),
+                city: city.trim(),
+                pincode: pincode.trim(),
+            });
+
             clearCart();
             window.dispatchEvent(new Event("products_refresh"));
-            router.push("/orders");
         } catch (err) {
             setError(err instanceof Error ? err.message : "Could not place order");
         } finally {
             setSubmitting(false);
         }
+    }
+
+    if (receipt) {
+        return (
+            <main className="w-full px-4 py-12 sm:px-8 lg:px-14">
+                <div className="mx-auto max-w-2xl rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-10">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-100 pb-6">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                                <CheckCircle2 className="h-6 w-6" />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
+                                    Order Confirmed
+                                </p>
+                                <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900">
+                                    Thank you, {receipt.fullName}!
+                                </h1>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-4 py-2 text-xs font-semibold text-stone-700 transition hover:border-stone-900 print:hidden"
+                        >
+                            <Printer className="h-3.5 w-3.5" />
+                            Print Receipt
+                        </button>
+                    </div>
+
+                    <div className="mt-5 grid gap-4 rounded-2xl bg-stone-50 p-4 text-xs text-stone-600 sm:grid-cols-2">
+                        <div>
+                            <p className="font-semibold text-stone-900">Order Reference</p>
+                            <p className="mt-0.5 font-mono">
+                                {receipt.orderIds.map((id) => `#${id}`).join(", ")}
+                            </p>
+                            <p className="mt-2 font-semibold text-stone-900">Estimated Delivery</p>
+                            <p className="mt-0.5">2–4 business days</p>
+                        </div>
+                        <div>
+                            <p className="font-semibold text-stone-900">Shipping To</p>
+                            <p className="mt-0.5">{receipt.fullName}</p>
+                            <p>{receipt.phone}</p>
+                            <p>
+                                {receipt.address}, {receipt.city} {receipt.pincode}
+                            </p>
+                        </div>
+                    </div>
+
+                    <ul className="mt-5 divide-y divide-stone-100 text-sm">
+                        {receipt.items.map((item) => (
+                            <li key={item.key} className="flex items-center justify-between gap-3 py-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    {item.imageUrl && (
+                                        <img
+                                            src={item.imageUrl}
+                                            alt={item.name}
+                                            className="h-11 w-11 rounded-lg bg-stone-100 object-cover"
+                                        />
+                                    )}
+                                    <div className="min-w-0">
+                                        <p className="truncate font-medium text-stone-900">{item.name}</p>
+                                        <p className="text-xs text-stone-500">
+                                            Qty: {item.quantity}
+                                            {item.variantLabel ? ` · ${item.variantLabel}` : ""}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span className="font-semibold text-stone-900">
+                                    ${(Number(item.price) * item.quantity).toFixed(2)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    <div className="mt-4 space-y-1.5 border-t border-stone-200 pt-4 text-sm">
+                        <div className="flex justify-between text-stone-600">
+                            <span>Subtotal</span>
+                            <span>${receipt.subtotal.toFixed(2)}</span>
+                        </div>
+                        {receipt.discountAmount > 0 && (
+                            <div className="flex justify-between text-emerald-700">
+                                <span>Discount ({receipt.couponCode})</span>
+                                <span>-${receipt.discountAmount.toFixed(2)}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between pt-1 text-base font-bold text-stone-900">
+                            <span>Total Paid / Payable</span>
+                            <span>${receipt.total.toFixed(2)}</span>
+                        </div>
+                    </div>
+
+                    <div className="mt-7 flex flex-wrap gap-3 print:hidden">
+                        <Link
+                            href="/orders"
+                            className="flex-1 rounded-full bg-stone-900 py-3 text-center text-sm font-semibold text-white transition hover:bg-stone-700"
+                        >
+                            Track My Orders
+                        </Link>
+                        <Link
+                            href="/collections/all"
+                            className="flex-1 rounded-full border border-stone-300 py-3 text-center text-sm font-semibold text-stone-800 transition hover:border-stone-900"
+                        >
+                            Continue Shopping
+                        </Link>
+                    </div>
+                </div>
+            </main>
+        );
     }
 
     if (cart.length === 0) {
@@ -224,6 +409,16 @@ export default function CheckoutPage() {
                             className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
                         />
                     </div>
+
+                    <label className="flex items-center gap-2 text-xs text-stone-600">
+                        <input
+                            type="checkbox"
+                            checked={saveAddress}
+                            onChange={(e) => setSaveAddress(e.target.checked)}
+                            className="rounded border-stone-300"
+                        />
+                        <span>Save this address to my account for faster checkout</span>
+                    </label>
 
                     <button
                         type="submit"

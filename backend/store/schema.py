@@ -21,6 +21,7 @@ from .models import (
     Wishlist,
     Collection,
     Coupon,
+    CustomerProfile,
 )
 
 signer = TimestampSigner()
@@ -71,7 +72,7 @@ class ProductType(DjangoObjectType):
 class OrderType(DjangoObjectType):
     class Meta:
         model = Order
-        fields = ("id", "product", "customer_name","phone","shipping_address","city","pincode", "coupon_code", "discount_amount", "final_price", "status", "created_at")
+        fields = ("id", "product", "customer_name","phone","shipping_address","city","pincode", "coupon_code", "discount_amount", "final_price", "tracking_number", "courier_name", "status", "created_at")
 
 class CategoryType(DjangoObjectType):
     class Meta:
@@ -185,6 +186,12 @@ class CouponValidationType(graphene.ObjectType):
     final_total = graphene.Float()
 
 
+class CustomerProfileType(DjangoObjectType):
+    class Meta:
+        model = CustomerProfile
+        fields = ("id", "full_name", "phone", "shipping_address", "city", "pincode", "updated_at")
+
+
 # ====================================================================
 # QUERIES (Read-only: called when Next.js sends `{ products ... }`)
 # ====================================================================
@@ -213,11 +220,22 @@ class Query(graphene.ObjectType):
 
     orders = graphene.List(OrderType)
     coupons = graphene.List(CouponType)
+    my_profile = graphene.Field(CustomerProfileType)
     validate_coupon = graphene.Field(
         CouponValidationType,
         code=graphene.String(required=True),
         subtotal=graphene.Float(required=True),
     )
+
+    def resolve_my_profile(root, info):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Please log in to view your profile")
+        profile, _ = CustomerProfile.objects.get_or_create(
+            user=user,
+            defaults={"full_name": user.username},
+        )
+        return profile
 
     def resolve_coupons(root, info):
         require_menu_access(info, "coupons")
@@ -701,13 +719,19 @@ class UpdateOrderStatus(graphene.Mutation):
     class Arguments:
         order_id = graphene.ID(required=True)
         status = graphene.String(required=True)
+        tracking_number = graphene.String(required=False)
+        courier_name = graphene.String(required=False)
 
     order = graphene.Field(OrderType)
 
-    def mutate(root, info, order_id, status):
+    def mutate(root, info, order_id, status, tracking_number=None, courier_name=None):
         require_menu_access(info, "orders")
         order = Order.objects.get(pk=order_id)
         order.status = status
+        if tracking_number is not None:
+            order.tracking_number = tracking_number.strip()[:80]
+        if courier_name is not None:
+            order.courier_name = courier_name.strip()[:60]
         order.save()
         return UpdateOrderStatus(order=order)
 
@@ -1030,6 +1054,46 @@ class DeleteCoupon(graphene.Mutation):
         return DeleteCoupon(ok=True)
 
 
+class UpdateMyProfile(graphene.Mutation):
+    class Arguments:
+        full_name = graphene.String(required=False)
+        phone = graphene.String(required=False)
+        shipping_address = graphene.String(required=False)
+        city = graphene.String(required=False)
+        pincode = graphene.String(required=False)
+
+    profile = graphene.Field(CustomerProfileType)
+
+    def mutate(
+        root,
+        info,
+        full_name=None,
+        phone=None,
+        shipping_address=None,
+        city=None,
+        pincode=None,
+    ):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Please log in to update your profile")
+        profile, _ = CustomerProfile.objects.get_or_create(
+            user=user,
+            defaults={"full_name": user.username},
+        )
+        if full_name is not None:
+            profile.full_name = full_name.strip()[:120]
+        if phone is not None:
+            profile.phone = phone.strip()[:20]
+        if shipping_address is not None:
+            profile.shipping_address = shipping_address.strip()[:500]
+        if city is not None:
+            profile.city = city.strip()[:80]
+        if pincode is not None:
+            profile.pincode = pincode.strip()[:20]
+        profile.save()
+        return UpdateMyProfile(profile=profile)
+
+
 
 
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
@@ -1056,6 +1120,7 @@ class Mutation(graphene.ObjectType):
     create_coupon = CreateCoupon.Field()
     toggle_coupon = ToggleCoupon.Field()
     delete_coupon = DeleteCoupon.Field()
+    update_my_profile = UpdateMyProfile.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
