@@ -39,7 +39,7 @@ export function Footer() {
                 <span>You&apos;re on the list! Use code SAVE10 at checkout.</span>
               </div>
             ) : (
-              <form onSubmit={handleSubscribe} className="flex gap-2">
+              <form onSubmit={handleSubscribe} className="flex flex-col gap-2.5 sm:flex-row">
                 <div className="relative flex-1">
                   <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
                   <input
@@ -54,7 +54,7 @@ export function Footer() {
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-5 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-300"
+                  className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-6 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-300"
                 >
                   <span>Join</span>
                   <ArrowRight className="h-4 w-4" />
@@ -81,14 +81,14 @@ export function Footer() {
             <p className="mb-2.5 text-[11px] font-semibold tracking-[0.18em] text-stone-400 uppercase">
               Follow Us
             </p>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               <a
                 href="https://instagram.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="HAUTECLOTH on Instagram"
                 title="Instagram"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
                   <path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2zm0 1.8A3.95 3.95 0 0 0 3.8 7.75v8.5a3.95 3.95 0 0 0 3.95 3.95h8.5a3.95 3.95 0 0 0 3.95-3.95v-8.5a3.95 3.95 0 0 0-3.95-3.95h-8.5zm9.1 1.45a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 1.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z" />
@@ -100,7 +100,7 @@ export function Footer() {
                 rel="noopener noreferrer"
                 aria-label="HAUTECLOTH on X"
                 title="X"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -112,7 +112,7 @@ export function Footer() {
                 rel="noopener noreferrer"
                 aria-label="HAUTECLOTH on Facebook"
                 title="Facebook"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
                   <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.87.24-1.46 1.5-1.46h1.6V4.96c-.28-.04-1.23-.12-2.34-.12-2.31 0-3.9 1.41-3.9 4v2.16H7.7v3h2.66v8h3.14z" />
@@ -124,7 +124,7 @@ export function Footer() {
                 rel="noopener noreferrer"
                 aria-label="HAUTECLOTH on YouTube"
                 title="YouTube"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-amber-400 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
                   <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z" />
@@ -136,7 +136,7 @@ export function Footer() {
                 rel="noopener noreferrer"
                 aria-label="Chat with HAUTECLOTH on WhatsApp"
                 title="WhatsApp"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-emerald-400 hover:text-emerald-300"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-stone-700 bg-stone-900 text-stone-300 transition hover:border-emerald-400 hover:text-emerald-300"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
                   <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.42 1.31-1.97 1.39-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.6-.37.8-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.18-.31.4-.45.53-.15.15-.3.31-.13.61.17.3.76 1.26 1.64 2.04 1.13 1.01 2.08 1.32 2.38 1.47.3.15.48.12.66-.08.18-.2.76-.89.96-1.19.2-.3.41-.25.68-.15.27.1 1.75.83 2.05.98.3.15.5.22.57.35.08.13.08.73-.16 1.41z" />

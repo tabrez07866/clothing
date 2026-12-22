@@ -72,7 +72,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         onClick={() => toggleWishlist(product)}
         disabled={toggling}
         aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
-        className="absolute right-5 top-5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white disabled:cursor-wait"
+        className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-stone-700 shadow-xs backdrop-blur-xs transition hover:scale-105 hover:bg-white disabled:cursor-wait"
       >
         {toggling ? (
           <Loader size="sm" />
@@ -137,7 +137,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         type="button"
         onClick={handleAdd}
         disabled={product.stock <= 0}
-        className={`mt-3 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white transition active:scale-95 sm:mt-4 sm:py-2.5 sm:text-sm ${
+        className={`mt-3 min-h-[42px] w-full rounded-xl px-3 py-2.5 text-xs font-semibold text-white transition active:scale-95 sm:mt-4 sm:text-sm ${
           added
             ? "bg-emerald-600"
             : "bg-stone-900 hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300"

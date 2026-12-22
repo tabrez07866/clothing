@@ -104,13 +104,13 @@ function HeaderContent() {
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 transition hover:bg-stone-100 md:hidden"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 transition hover:bg-stone-100 md:hidden"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-5 w-5" />
             </button>
 
             <Link href="/" className="group flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-base font-bold text-amber-200 shadow-xs transition group-hover:bg-amber-800">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-900 font-[family-name:var(--font-display)] text-base font-bold text-amber-200 shadow-xs transition group-hover:bg-amber-800">
                 H
               </span>
               <div className="hidden leading-none sm:block">
@@ -163,12 +163,12 @@ function HeaderContent() {
           </form>
 
           {/* Right: Icons Only (from right: 1. Cart, 2. Account/User, 3. Wishlist) */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             {/* 3rd from right: Wishlist Heart Icon + Bubble */}
             <Link
               href="/wishlist"
               aria-label="Wishlist"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 transition hover:border-stone-900 hover:bg-stone-50"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 transition hover:border-stone-900 hover:bg-stone-50"
             >
               <Heart
                 className={`h-4 w-4 ${
@@ -176,7 +176,7 @@ function HeaderContent() {
                 }`}
               />
               {wishlistCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-xs">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-xs">
                   {wishlistCount}
                 </span>
               )}
@@ -189,35 +189,35 @@ function HeaderContent() {
                   type="button"
                   onClick={() => setUserMenuOpen((v) => !v)}
                   aria-label="Account menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-700 text-sm font-bold text-white ring-2 ring-amber-200 shadow-xs transition hover:bg-amber-800"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-700 text-sm font-bold text-white ring-2 ring-amber-200 shadow-xs transition hover:bg-amber-800"
                 >
                   {username.charAt(0).toUpperCase()}
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-stone-200 bg-white py-1.5 shadow-lg">
-                    <div className="border-b border-stone-100 px-4 py-2">
+                  <div className="absolute -right-12 z-50 mt-2.5 w-56 overflow-hidden rounded-2xl border border-stone-200 bg-white py-1.5 shadow-xl sm:right-0">
+                    <div className="border-b border-stone-100 px-4 py-2.5">
                       <p className="text-[11px] text-stone-400">Signed in as</p>
                       <p className="truncate text-sm font-semibold text-stone-900">{username}</p>
                     </div>
                     <Link
                       href="/account"
                       onClick={() => setUserMenuOpen(false)}
-                      className="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"
+                      className="block px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50 sm:py-2.5"
                     >
                       My Account
                     </Link>
                     <Link
                       href="/orders"
                       onClick={() => setUserMenuOpen(false)}
-                      className="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"
+                      className="block px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50 sm:py-2.5"
                     >
                       My Orders
                     </Link>
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="block w-full px-4 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                      className="block w-full px-4 py-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 sm:py-2.5"
                     >
                       Sign Out
                     </button>
@@ -228,7 +228,7 @@ function HeaderContent() {
               <Link
                 href="/login"
                 aria-label="Sign in"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 transition hover:border-stone-900 hover:bg-stone-50"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 transition hover:border-stone-900 hover:bg-stone-50"
               >
                 <User className="h-4 w-4" />
               </Link>
@@ -239,11 +239,11 @@ function HeaderContent() {
               type="button"
               onClick={openCart}
               aria-label="Shopping cart"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-stone-900 text-white shadow-xs transition hover:bg-amber-800"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-stone-900 text-white shadow-xs transition hover:bg-amber-800"
             >
               <ShoppingBag className="h-4 w-4" />
               {totalItems > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-stone-900 shadow-xs">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-stone-900 shadow-xs">
                   {totalItems}
                 </span>
               )}
