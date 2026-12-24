@@ -273,3 +273,17 @@ export const GET_MY_WISHLIST_ITEMS = `
     }
   }
 `;
+
+
+export const GET_SEARCH_SUGGESTIONS = `
+  query GetSearchSuggestions($search: String!, $perPage: Int) {
+    paginatedCollectionProducts(slug: "all", search: $search, perPage: $perPage) {
+      items {
+        id
+        name
+        price
+        imageUrl
+      }
+    }
+  }
+`;
