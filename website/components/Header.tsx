@@ -83,7 +83,7 @@ function HeaderContent() {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, []);  
 
   useEffect(() => {
     window.scrollTo(0, 0);
