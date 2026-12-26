@@ -147,10 +147,13 @@ erDiagram
 2. **Printable Receipt (`/checkout`):** After `checkoutCart` succeeds, `/checkout` renders an **Order Confirmed** receipt with order reference IDs, itemized totals, coupon discount, delivery estimate, and a **Print Receipt** button (`window.print()`).
 3. **Live Order Tracking (`/orders`):** Admins update order status (`Pending` → `Confirmed` → `Shipped` → `Delivered`) and save **Courier** + **Tracking ID** in `dashboard/app/orders/page.tsx` (`updateOrderStatus`). Customers see a 4-step progress timeline and tracking badge on `/orders`.
 
-### 5. Product Discovery, Filtering & Dashboard Alerts
-* **Discount (`Min. X% Off`) Filter (`collections/[slug]/page.tsx`)**: Safe SQL-level `minDiscount` filter (`Min. 10% Off`, `Min. 20% Off`, `Min. 30% Off`, `Min. 50% Off`) synced with URL params and removable chips across desktop sidebar and mobile bottom sheet.
+### 5. Product Discovery, Live Search, Filtering & Mobile UX
+* **Live Search Suggestions (`Header.tsx` & `GET_SEARCH_SUGGESTIONS`):** 300ms debounced predictive dropdown on both desktop and mobile search bars showing optimized product thumbnails, prices, and a **"View all results →"** link, closing on outside click or `Escape`.
+* **Discount (`Min. X% Off`) Filter (`collections/[slug]/page.tsx`):** Safe SQL-level `minDiscount` filter (`Min. 10% Off`, `Min. 20% Off`, `Min. 30% Off`, `Min. 50% Off`) synced with URL params and removable chips across desktop sidebar and mobile bottom sheet.
 * **You May Also Like (`ProductDetailClient.tsx`):** Fetches up to 4 related products from the same category via `paginatedCollectionProducts` (with catalog fallback) below reviews.
 * **Recently Viewed (`RecentlyViewedSection.tsx`):** Records viewed products in `localStorage` (`hautecloth_recently_viewed`) and renders a 4-card strip on the homepage and PDP.
+* **Cart Drawer & Inline Auth (`CartDrawer.tsx` & `AuthModal.tsx`):** Right-slide animated cart drawer (with Shop All CTA when empty) and inline login/signup popup when unauthenticated shoppers tap Wishlist.
+* **Mobile Touch & Layout Polish:** 40–44px touch targets on header icons, product cards, and footer social buttons, plus a full-width two-column mobile **Filter / Sort** bottom bar.
 * **Dashboard Low-Stock & Active Carts (`dashboard/app/page.tsx`):** Highlights products with `< 5` stock (with a 1-click **+5 Stock** button) and shows logged-in shoppers' active/abandoned carts with live subtotals.
 * **Footer (`Footer.tsx`):** Full-width dark editorial footer with newsletter signup, **Follow Us** social icons row (Instagram, X, Facebook, YouTube, WhatsApp), store/policy links, and payment badges.
 
@@ -200,9 +203,9 @@ erDiagram
 ### 1. Customer Website (`website/` — `http://localhost:3000`)
 | Route | File | What it does |
 | :--- | :--- | :--- |
-| `/` | `website/app/page.tsx` | Hero slider (clickable collection links), `PromoDealsStrip`, `TrustStrip`, Shop by Collection, Best Sellers, Featured Pieces, `LookbookSection`, `VipOfferBanner` |
+| `/` | `website/app/page.tsx` | Hero slider (clickable collection links), `PromoDealsStrip`, `TrustStrip`, Shop by Collection, Best Sellers, Featured Pieces, `LookbookSection`, `RecentlyViewedSection`, `VipOfferBanner` |
 | `/collections` | `website/app/collections/page.tsx` | Overview of **All Products** (`/collections/all`) and all curated collections |
-| `/collections/[slug]` | `website/app/collections/[slug]/page.tsx` | Backend-filtered, sorted, and paginated (12/page) catalog with URL-synced filters, removable chips, desktop sidebar, and mobile bottom sheet |
+| `/collections/[slug]` | `website/app/collections/[slug]/page.tsx` | Backend-filtered (`search`, `size`, `category`, `price`, `minDiscount`, `inStock`), sorted, and paginated (12/page) catalog with URL-synced filters, removable chips, desktop sidebar, and mobile bottom bar/sheet |
 | `/products/[id]` | `website/app/products/[id]/page.tsx` | SSR SEO PDP with sticky multi-image gallery + hover zoom + fullscreen lightbox, inline `AuthModal` wishlist, share menu (WhatsApp/X/Facebook/Copy), pincode check, variants, reviews, **You May Also Like**, & **Recently Viewed** |
 | `/checkout` | `website/app/checkout/page.tsx` | Auto-prefilled shipping form, promo code (`validateCoupon`) apply/remove, & **Order Confirmed / Printable Receipt** view |
 | `/account` | `website/app/account/page.tsx` | Customer profile & saved shipping address manager (`myProfile` / `updateMyProfile`) |
@@ -216,6 +219,7 @@ erDiagram
 | :--- | :--- | :--- |
 | `/` | `dashboard/app/page.tsx` | Admin login, clickable store stats, **Low-Stock Alerts** (`< 5` stock + quick restock), & **Active Customer Carts** |
 | `/products` | `dashboard/app/products/page.tsx` | Create, **Edit** (name, description, price, **compare-at price**, size, category, main image, multi-image gallery), restock, delete products & variants |
+| `/categories` | `dashboard/app/categories/page.tsx` | Create and manage product categories |
 | `/coupons` | `dashboard/app/coupons/page.tsx` | Create, enable/disable, and delete promo codes (`discountPercent`, `minOrderAmount`, `maxUses`, `expiresAt`) |
 | `/collections` | `dashboard/app/collections/page.tsx` | Create, edit, toggle active, and pick products for collections |
 | `/orders` | `dashboard/app/orders/page.tsx` | View orders with thumbnails, customer phone & shipping address, update status (`Pending`/`Confirmed`/`Shipped`/`Delivered`), save **Courier & Tracking ID**, cancel |
