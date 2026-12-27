@@ -152,7 +152,8 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 GRAPHENE={
-    "SCHEMA":"store.schema.schema"
+    "SCHEMA":"store.schema.schema",
+    "MIDDLEWARE": ["store.schema.DisableIntrospectionMiddleware"],
 }
 
 SECURE_CONTENT_TYPE_NOSNIFF = True

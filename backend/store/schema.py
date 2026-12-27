@@ -1,7 +1,10 @@
 from decimal import Decimal
 import graphene
 from graphene_django import DjangoObjectType
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db import transaction
 from django.db.models import F, Sum
@@ -28,6 +31,35 @@ from .models import (
 
 signer = TimestampSigner()
 User = get_user_model()
+ALLOWED_ORDER_STATUSES = {"Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"}
+
+
+def get_client_ip(info):
+    req = info.context
+    xff = req.META.get("HTTP_X_FORWARDED_FOR")
+    if xff:
+        return xff.split(",")[0].strip()
+    return req.META.get("REMOTE_ADDR", "unknown")
+
+
+def check_rate_limit(info, scope, limit=10, window_seconds=60):
+    key = f"rl:{scope}:{get_client_ip(info)}"
+    if cache.add(key, 1, timeout=window_seconds):
+        return
+    try:
+        count = cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, timeout=window_seconds)
+        return
+    if count > limit:
+        raise Exception("Too many requests. Please wait a moment and try again.")
+
+
+class DisableIntrospectionMiddleware:
+    def resolve(self, next, root, info, **args):
+        if not settings.DEBUG and info.field_name in ("__schema", "__type"):
+            raise Exception("GraphQL introspection is disabled in production.")
+        return next(root, info, **args)
 
 
 # Helper function called FIRST inside admin-only resolvers/mutations.
@@ -269,6 +301,7 @@ class Query(graphene.ObjectType):
         return Coupon.objects.order_by("-id")
 
     def resolve_validate_coupon(root, info, code, subtotal):
+        check_rate_limit(info, "validate_coupon", limit=15, window_seconds=60)
         clean_code = code.strip().upper()
         sub = Decimal(str(subtotal))
         coupon = Coupon.objects.filter(code=clean_code).first()
@@ -613,6 +646,7 @@ class Login(graphene.Mutation):
 
     # 3. Function that runs when `login(...)` is called
     def mutate(root, info, username, password):
+        check_rate_limit(info, "admin_login", limit=10, window_seconds=60)
         user = authenticate(username=username, password=password)
         if not user or not user.is_staff:
             raise Exception("Invalid admin credentials")
@@ -647,6 +681,12 @@ class CreateProduct(graphene.Mutation):
 
     def mutate(root, info, name, price, compare_at_price=None, description="", size="M", stock=10, category_id=None, image_url="", gallery_images=None):
         require_menu_access(info, "products")
+        if price < 0:
+            raise Exception("Price cannot be negative")
+        if compare_at_price is not None and compare_at_price < 0:
+            raise Exception("Compare-at price cannot be negative")
+        if stock is not None and stock < 0:
+            raise Exception("Stock cannot be negative")
         product = Product.objects.create(
             name=name,
             description=description,
@@ -716,10 +756,16 @@ class UpdateProduct(graphene.Mutation):
         if image_url is not None:
             product.image_url = image_url
         if price is not None:
+            if price < 0:
+                raise Exception("Price cannot be negative")
             product.price = Decimal(str(price))
         if compare_at_price is not None:
+            if compare_at_price < 0:
+                raise Exception("Compare-at price cannot be negative")
             product.compare_at_price = Decimal(str(compare_at_price)) if compare_at_price > 0 else None
         if stock is not None:
+            if stock < 0:
+                raise Exception("Stock cannot be negative")
             product.stock=stock
         if gallery_images is not None:
             product.gallery_images = gallery_images
@@ -803,6 +849,8 @@ class UpdateOrderStatus(graphene.Mutation):
 
     def mutate(root, info, order_id, status, tracking_number=None, courier_name=None):
         require_menu_access(info, "orders")
+        if status not in ALLOWED_ORDER_STATUSES:
+            raise Exception("Invalid order status")
         order = Order.objects.get(pk=order_id)
         order.status = status
         if tracking_number is not None:
@@ -854,10 +902,14 @@ class AddReview(graphene.Mutation):
     review = graphene.Field(ReviewType)
 
     def mutate(root, info, product_id, rating, author_name="Guest", comment=""):
+        user = get_current_user(info)
+        if not user:
+            raise Exception("Please log in to submit a review")
+        check_rate_limit(info, "add_review", limit=10, window_seconds=60)
         product = Product.objects.get(pk=product_id)
         review = Review.objects.create(
             product=product,
-            author_name=(author_name or "Guest").strip()[:80],
+            author_name=(author_name or user.username).strip()[:80],
             rating=max(1, min(5, rating)),
             comment=(comment or "").strip()[:1000],
         )
@@ -922,6 +974,10 @@ class CreateVariant(graphene.Mutation):
 
     def mutate(root, info, product_id, sku, price, attributes, stock=10):
         require_menu_access(info, "products")         # Only admins with "products" permission
+        if price < 0:
+            raise Exception("Price cannot be negative")
+        if stock is not None and stock < 0:
+            raise Exception("Stock cannot be negative")
         variant = ProductVariant.objects.create(
             product_id=product_id,
             sku=sku,
@@ -941,9 +997,14 @@ class CustomerRegister(graphene.Mutation):
     username = graphene.String()
 
     def mutate(root, info, username, password, email=""):
-        if User.objects.filter(username=username).exists():
+        check_rate_limit(info, "customer_register", limit=5, window_seconds=60)
+        clean_username = username.strip()
+        if len(clean_username) < 3:
+            raise Exception("Username must be at least 3 characters")
+        validate_password(password)
+        if User.objects.filter(username=clean_username).exists():
             raise Exception("Username already taken")
-        user = User.objects.create_user(username=username, password=password, email=email)
+        user = User.objects.create_user(username=clean_username, password=password, email=(email or "").strip())
         token = signer.sign(str(user.id))
         return CustomerRegister(token=token, username=user.username)
 
@@ -957,6 +1018,7 @@ class CustomerLogin(graphene.Mutation):
     username = graphene.String()
 
     def mutate(root, info, username, password):
+        check_rate_limit(info, "customer_login", limit=10, window_seconds=60)
         user = authenticate(username=username, password=password)
         if not user:
             raise Exception("Invalid username or password")

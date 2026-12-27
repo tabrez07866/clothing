@@ -179,22 +179,29 @@ erDiagram
 * **Order Authorization & IDOR Prevention**:
   * `CancelOrder` requires login and checks `order.user_id == user.id` (or staff with `"orders"` permission).
   * `resolve_my_orders` requires a valid authenticated customer token (no unauthenticated `customer_name` lookup of phone/address PII).
-* **Race-Condition & Input Protection**:
-  * `CreateOrder` and `CancelOrder` use `transaction.atomic()` + `select_for_update()`.
-  * Order and review text inputs are trimmed and length-bounded.
+* **Rate Limiting & Introspection Protection (`backend/store/schema.py` & `settings.py`)**:
+  * Cache-backed per-IP rate limiting (`check_rate_limit`) protects `Login`, `CustomerLogin`, `CustomerRegister`, `validate_coupon`, and `AddReview`.
+  * `DisableIntrospectionMiddleware` blocks `__schema` / `__type` GraphQL introspection queries when `DEBUG=False` (in addition to `graphiql=settings.DEBUG`).
+* **Input, Password & Race-Condition Protection**:
+  * `CustomerRegister` enforces stripped usernames (`>= 3` chars) and Django's `validate_password()`.
+  * `AddReview` requires an authenticated customer token; `UpdateOrderStatus` validates against `ALLOWED_ORDER_STATUSES` (`Pending`, `Confirmed`, `Shipped`, `Delivered`, `Cancelled`).
+  * `CreateProduct`, `UpdateProduct`, and `CreateVariant` reject negative `price`, `compare_at_price`, or `stock`.
+  * `CreateOrder`, `CheckoutCart`, and `CancelOrder` use `transaction.atomic()` + `select_for_update()`.
 * **Upload Validation (`backend/store/views.py`)**:
   * `/upload/` restricts uploads to image MIME types (`JPEG`, `PNG`, `WEBP`, `GIF`, `AVIF`) and a **5 MB** max size, and requires an admin Bearer token with `"media"` permission.
 * **Django Security Settings (`backend/config/settings.py`)**:
   * `SECURE_CONTENT_TYPE_NOSNIFF = True`, `X_FRAME_OPTIONS = "DENY"`, and `CORS_ALLOW_ALL_ORIGINS = DEBUG` (restricted to `CORS_ALLOWED_ORIGINS` when `DEBUG=False`).
   * **Production Checklist (Render):** Always set `DEBUG=False` and a strong random `DJANGO_SECRET_KEY` in Render environment variables.
 
-### Frontend (`website/`)
+### Frontend & Dashboard (`website/` & `dashboard/`)
+* **Dashboard Route & Token Guard (`dashboard/components/DashboardShell.tsx` & `dashboard/lib/graphql.ts`)**:
+  * Unauthenticated visits to sub-routes (`/products`, `/orders`, `/coupons`, etc.) redirect to `/` login, and expired/invalid admin tokens are auto-cleared.
 * **Open Redirect Prevention (`website/app/login/page.tsx`)**:
   * Validates `?next=` / `?redirect=` parameters to only allow relative same-origin paths (`startsWith("/") && !startsWith("//")`).
 * **JSON-LD Script Escaping**:
   * Escapes `<` as `\u003c` in all `dangerouslySetInnerHTML` JSON-LD blocks (`layout.tsx` and `products/[id]/page.tsx`).
-* **Security Headers (`website/netlify.toml`)**:
-  * Sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security`.
+* **Security Headers (`website/netlify.toml` & `dashboard/netlify.toml`)**:
+  * Both apps send `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security`.
 
 ---
 
