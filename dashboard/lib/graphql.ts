@@ -21,7 +21,15 @@ export async function adminGraphql<T>(
 
   const json = await res.json();
   if (json.errors?.length) {
-    throw new Error(json.errors[0].message);
+    const msg = String(json.errors[0].message || "Request failed");
+    if (
+      typeof window !== "undefined" &&
+      /authentication required|invalid or expired|session expired|signature/i.test(msg)
+    ) {
+      localStorage.removeItem("admin_token");
+      window.dispatchEvent(new Event("admin_auth_change"));
+    }
+    throw new Error(msg);
   }
   return json.data;
 }

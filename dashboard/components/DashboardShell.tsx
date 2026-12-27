@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MenuNode, Sidebar } from "@/components/Sidebar";
 
@@ -9,6 +9,7 @@ const GRAPHQL_URL =
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [menus, setMenus] = useState<MenuNode[]>([]);
   const [hasToken, setHasToken] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -39,6 +40,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         }),
       });
       const json = await res.json();
+      if (json.errors?.length) {
+        localStorage.removeItem("admin_token");
+        setHasToken(false);
+        setMenus([]);
+        return;
+      }
       setMenus(json.data?.myMenus || []);
     } catch {
       setMenus([]);
@@ -53,6 +60,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("admin_auth_change", loadMenus);
   }, []);
 
+  useEffect(() => {
+    if (loaded && !hasToken && pathname !== "/") {
+      router.replace("/");
+    }
+  }, [loaded, hasToken, pathname, router]);
+
   // Collect all routes this admin is allowed to visit
   const allowedRoutes = new Set<string>(["/"]);
   for (const m of menus) {
@@ -62,8 +75,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const isUnauthenticatedSubpage = loaded && !hasToken && pathname !== "/";
   const isUnauthorized =
     loaded && hasToken && pathname !== "/" && !allowedRoutes.has(pathname);
+
+  if (isUnauthenticatedSubpage) {
+    return null;
+  }
 
   return (
     <>
