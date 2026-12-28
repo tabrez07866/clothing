@@ -1,12 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Mail, ShieldCheck, Truck } from "lucide-react";
+import { graphqlRequest } from "@/lib/graphql";
+import { GET_STATIC_PAGES } from "@/lib/queries";
+
+type FooterStaticPage = {
+  id: string;
+  title: string;
+  slug: string;
+  showInFooter: boolean;
+};
 
 export function Footer() {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [footerPages, setFooterPages] = useState<FooterStaticPage[]>([]);
+
+  useEffect(() => {
+    graphqlRequest<{ staticPages: FooterStaticPage[] }>(GET_STATIC_PAGES)
+      .then((data) => {
+        setFooterPages((data.staticPages || []).filter((p) => p.showInFooter));
+      })
+      .catch(() => {});
+  }, []);
 
   function handleSubscribe(e: React.FormEvent) {
     e.preventDefault();
@@ -204,6 +222,16 @@ export function Footer() {
                 Copyright &amp; DMCA
               </Link>
             </li>
+            {footerPages.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={`/pages/${p.slug}`}
+                  className="text-stone-300 transition hover:text-white"
+                >
+                  {p.title}
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
 

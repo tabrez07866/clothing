@@ -287,3 +287,26 @@ export const GET_SEARCH_SUGGESTIONS = `
     }
   }
 `;
+
+export const GET_STATIC_PAGES = `
+  query GetStaticPages {
+    staticPages {
+      id
+      title
+      slug
+      showInFooter
+    }
+  }
+`;
+
+export const GET_STATIC_PAGE = `
+  query GetStaticPage($slug: String!) {
+    staticPage(slug: $slug) {
+      id
+      title
+      slug
+      sections
+      updatedAt
+    }
+  }
+`;

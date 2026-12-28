@@ -225,3 +225,16 @@ class CustomerProfile(models.Model):
 
     def __str__(self):
         return f"Profile({self.user.username})"
+
+
+class StaticPage(models.Model):
+    title = models.CharField(max_length=160)
+    slug = models.SlugField(max_length=160, unique=True)
+    sections = models.JSONField(default=list, blank=True)
+    show_in_footer = models.BooleanField(default=True)
+    is_published = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.title} (/{self.slug})"

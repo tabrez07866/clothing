@@ -26,7 +26,8 @@ from .models import (
     Coupon,
     CustomerProfile,
     Cart,
-    CartItem
+    CartItem,
+    StaticPage,
 )
 
 signer = TimestampSigner()
@@ -251,6 +252,21 @@ class CartType(DjangoObjectType):
         return sum(item.quantity for item in self.items.all())
 
 
+class StaticPageType(DjangoObjectType):
+    class Meta:
+        model = StaticPage
+        fields = (
+            "id",
+            "title",
+            "slug",
+            "sections",
+            "show_in_footer",
+            "is_published",
+            "created_at",
+            "updated_at",
+        )
+
+
 # ====================================================================
 # QUERIES (Read-only: called when Next.js sends `{ products ... }`)
 # ====================================================================
@@ -266,6 +282,19 @@ class Query(graphene.ObjectType):
         keys=graphene.List(graphene.String, required=False),
         include_private=graphene.Boolean(required=False),
     )
+    static_pages = graphene.List(
+        StaticPageType, include_unpublished=graphene.Boolean(required=False)
+    )
+    static_page = graphene.Field(StaticPageType, slug=graphene.String(required=True))
+
+    def resolve_static_pages(root, info, include_unpublished=False):
+        if include_unpublished:
+            require_menu_access(info, "pages")
+            return StaticPage.objects.order_by("title")
+        return StaticPage.objects.filter(is_published=True).order_by("title")
+
+    def resolve_static_page(root, info, slug):
+        return StaticPage.objects.filter(slug=slug, is_published=True).first()
 
     products = graphene.List(
         ProductType,
@@ -1417,6 +1446,120 @@ class CheckoutCart(graphene.Mutation):
         return CheckoutCart(orders=created_orders)
 
 
+def _normalize_sections(raw_sections):
+    if raw_sections is None:
+        return []
+    if not isinstance(raw_sections, list):
+        raise Exception("Sections must be a list of {heading, body} items")
+    cleaned = []
+    for sec in raw_sections:
+        if not isinstance(sec, dict):
+            continue
+        heading = str(sec.get("heading", "")).strip()[:200]
+        body = str(sec.get("body", "")).strip()
+        if heading or body:
+            cleaned.append({"heading": heading, "body": body})
+    return cleaned
+
+
+class CreateStaticPage(graphene.Mutation):
+    class Arguments:
+        title = graphene.String(required=True)
+        slug = graphene.String(required=False)
+        sections = graphene.JSONString(required=False)
+        show_in_footer = graphene.Boolean(required=False)
+        is_published = graphene.Boolean(required=False)
+
+    page = graphene.Field(StaticPageType)
+
+    def mutate(
+        root,
+        info,
+        title,
+        slug="",
+        sections=None,
+        show_in_footer=True,
+        is_published=True,
+    ):
+        require_menu_access(info, "pages")
+        clean_title = title.strip()
+        if not clean_title:
+            raise Exception("Title is required")
+        clean_slug = slugify(slug or clean_title)
+        if not clean_slug:
+            raise Exception("Valid slug is required")
+        if StaticPage.objects.filter(slug=clean_slug).exists():
+            raise Exception(f"Page with slug '{clean_slug}' already exists")
+
+        page = StaticPage.objects.create(
+            title=clean_title[:160],
+            slug=clean_slug[:160],
+            sections=_normalize_sections(sections),
+            show_in_footer=show_in_footer,
+            is_published=is_published,
+        )
+        return CreateStaticPage(page=page)
+
+
+class UpdateStaticPage(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+        title = graphene.String(required=False)
+        slug = graphene.String(required=False)
+        sections = graphene.JSONString(required=False)
+        show_in_footer = graphene.Boolean(required=False)
+        is_published = graphene.Boolean(required=False)
+
+    page = graphene.Field(StaticPageType)
+
+    def mutate(
+        root,
+        info,
+        id,
+        title=None,
+        slug=None,
+        sections=None,
+        show_in_footer=None,
+        is_published=None,
+    ):
+        require_menu_access(info, "pages")
+        page = StaticPage.objects.get(pk=id)
+
+        if title is not None:
+            clean_title = title.strip()
+            if not clean_title:
+                raise Exception("Title cannot be empty")
+            page.title = clean_title[:160]
+        if slug is not None:
+            clean_slug = slugify(slug)
+            if not clean_slug:
+                raise Exception("Valid slug is required")
+            if StaticPage.objects.filter(slug=clean_slug).exclude(pk=id).exists():
+                raise Exception(f"Page with slug '{clean_slug}' already exists")
+            page.slug = clean_slug[:160]
+        if sections is not None:
+            page.sections = _normalize_sections(sections)
+        if show_in_footer is not None:
+            page.show_in_footer = show_in_footer
+        if is_published is not None:
+            page.is_published = is_published
+
+        page.save()
+        return UpdateStaticPage(page=page)
+
+
+class DeleteStaticPage(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+
+    ok = graphene.Boolean()
+
+    def mutate(root, info, id):
+        require_menu_access(info, "pages")
+        StaticPage.objects.filter(pk=id).delete()
+        return DeleteStaticPage(ok=True)
+
+
 
 # Registers all mutations (Python snake_case becomes GraphQL camelCase automatically)
 class Mutation(graphene.ObjectType):
@@ -1447,6 +1590,9 @@ class Mutation(graphene.ObjectType):
     update_cart_item = UpdateCartItem.Field()
     merge_cart = MergeCart.Field()
     checkout_cart = CheckoutCart.Field()
+    create_static_page = CreateStaticPage.Field()
+    update_static_page = UpdateStaticPage.Field()
+    delete_static_page = DeleteStaticPage.Field()
 
 
 # Entry point referenced by settings.py (`GRAPHENE = {"SCHEMA": "store.schema.schema"}`)
