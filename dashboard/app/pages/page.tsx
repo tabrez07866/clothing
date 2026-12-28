@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { adminGraphql } from "@/lib/graphql";
+import { adminGraphql, UPLOAD_URL } from "@/lib/graphql";
 
 type PageSection = {
   heading: string;
   body: string;
+  imageUrl?: string;
 };
 
 type StaticPage = {
   id: string;
   title: string;
   slug: string;
+  imageUrl?: string;
   sections: PageSection[] | string;
   showInFooter: boolean;
   isPublished: boolean;
@@ -19,15 +21,17 @@ type StaticPage = {
 };
 
 function parseSections(raw: PageSection[] | string | null | undefined): PageSection[] {
-  if (!raw) return [{ heading: "", body: "" }];
+  if (!raw) return [{ heading: "", body: "", imageUrl: "" }];
   if (Array.isArray(raw)) {
-    return raw.length > 0 ? raw : [{ heading: "", body: "" }];
+    return raw.length > 0 ? raw : [{ heading: "", body: "", imageUrl: "" }];
   }
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [{ heading: "", body: "" }];
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed
+      : [{ heading: "", body: "", imageUrl: "" }];
   } catch {
-    return [{ heading: "", body: "" }];
+    return [{ heading: "", body: "", imageUrl: "" }];
   }
 }
 
@@ -36,9 +40,13 @@ export default function StaticPagesManager() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
-  const [sections, setSections] = useState<PageSection[]>([{ heading: "", body: "" }]);
+  const [imageUrl, setImageUrl] = useState("");
+  const [sections, setSections] = useState<PageSection[]>([
+    { heading: "", body: "", imageUrl: "" },
+  ]);
   const [showInFooter, setShowInFooter] = useState(true);
   const [isPublished, setIsPublished] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,7 +55,7 @@ export default function StaticPagesManager() {
       setError("");
       const data = await adminGraphql<{ staticPages: StaticPage[] }>(`{
         staticPages(includeUnpublished: true) {
-          id title slug sections showInFooter isPublished updatedAt
+          id title slug imageUrl sections showInFooter isPublished updatedAt
         }
       }`);
       setPages(data.staticPages || []);
@@ -64,7 +72,8 @@ export default function StaticPagesManager() {
     setEditingId(null);
     setTitle("");
     setSlug("");
-    setSections([{ heading: "", body: "" }]);
+    setImageUrl("");
+    setSections([{ heading: "", body: "", imageUrl: "" }]);
     setShowInFooter(true);
     setIsPublished(true);
     setError("");
@@ -74,20 +83,40 @@ export default function StaticPagesManager() {
     setEditingId(p.id);
     setTitle(p.title);
     setSlug(p.slug);
+    setImageUrl(p.imageUrl || "");
     setSections(parseSections(p.sections));
     setShowInFooter(p.showInFooter);
     setIsPublished(p.isPublished);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function updateSection(idx: number, field: "heading" | "body", val: string) {
+  async function uploadImageFile(file: File): Promise<string | null> {
+    const token = localStorage.getItem("admin_token");
+    if (!token) return null;
+    try {
+      setUploading(true);
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(UPLOAD_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await res.json();
+      return data.url || null;
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function updateSection(idx: number, field: "heading" | "body" | "imageUrl", val: string) {
     setSections((prev) =>
       prev.map((sec, i) => (i === idx ? { ...sec, [field]: val } : sec))
     );
   }
 
   function addSection() {
-    setSections((prev) => [...prev, { heading: "", body: "" }]);
+    setSections((prev) => [...prev, { heading: "", body: "", imageUrl: "" }]);
   }
 
   function removeSection(idx: number) {
@@ -100,16 +129,16 @@ export default function StaticPagesManager() {
       setSaving(true);
       setError("");
       const cleanedSections = sections.filter(
-        (s) => s.heading.trim() || s.body.trim()
+        (s) => s.heading.trim() || s.body.trim() || s.imageUrl?.trim()
       );
       if (editingId) {
         await adminGraphql(
           `mutation (
-            $id: ID!, $title: String, $slug: String,
+            $id: ID!, $title: String, $slug: String, $imageUrl: String,
             $sections: JSONString, $showInFooter: Boolean, $isPublished: Boolean
           ) {
             updateStaticPage(
-              id: $id, title: $title, slug: $slug,
+              id: $id, title: $title, slug: $slug, imageUrl: $imageUrl,
               sections: $sections, showInFooter: $showInFooter, isPublished: $isPublished
             ) { page { id } }
           }`,
@@ -117,6 +146,7 @@ export default function StaticPagesManager() {
             id: editingId,
             title: title.trim(),
             slug: slug.trim(),
+            imageUrl: imageUrl.trim(),
             sections: JSON.stringify(cleanedSections),
             showInFooter,
             isPublished,
@@ -125,17 +155,18 @@ export default function StaticPagesManager() {
       } else {
         await adminGraphql(
           `mutation (
-            $title: String!, $slug: String,
+            $title: String!, $slug: String, $imageUrl: String,
             $sections: JSONString, $showInFooter: Boolean, $isPublished: Boolean
           ) {
             createStaticPage(
-              title: $title, slug: $slug,
+              title: $title, slug: $slug, imageUrl: $imageUrl,
               sections: $sections, showInFooter: $showInFooter, isPublished: $isPublished
             ) { page { id } }
           }`,
           {
             title: title.trim(),
             slug: slug.trim() || undefined,
+            imageUrl: imageUrl.trim(),
             sections: JSON.stringify(cleanedSections),
             showInFooter,
             isPublished,
@@ -194,6 +225,37 @@ export default function StaticPagesManager() {
               onChange={(e) => setSlug(e.target.value)}
               className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
             />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              placeholder="Hero / Cover Image URL (optional)"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              className="flex-1 min-w-[220px] rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
+            />
+            <label className="cursor-pointer rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+              {uploading ? "Uploading..." : "Upload Cover"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  const url = await uploadImageFile(file);
+                  if (url) setImageUrl(url);
+                }}
+              />
+            </label>
+            {imageUrl && (
+              <img
+                src={imageUrl}
+                alt="Cover preview"
+                className="h-10 w-16 rounded border object-cover"
+              />
+            )}
           </div>
 
           <div className="flex flex-wrap gap-6 text-sm">
@@ -260,6 +322,36 @@ export default function StaticPagesManager() {
                   onChange={(e) => updateSection(idx, "body", e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600"
                 />
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    placeholder="Section image URL (optional)"
+                    value={sec.imageUrl || ""}
+                    onChange={(e) => updateSection(idx, "imageUrl", e.target.value)}
+                    className="flex-1 min-w-[200px] rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-600"
+                  />
+                  <label className="cursor-pointer rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100">
+                    {uploading ? "..." : "Upload Image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        const url = await uploadImageFile(file);
+                        if (url) updateSection(idx, "imageUrl", url);
+                      }}
+                    />
+                  </label>
+                  {sec.imageUrl && (
+                    <img
+                      src={sec.imageUrl}
+                      alt=""
+                      className="h-9 w-14 rounded border object-cover"
+                    />
+                  )}
+                </div>
               </div>
             ))}
           </div>

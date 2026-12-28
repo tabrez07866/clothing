@@ -259,6 +259,7 @@ class StaticPageType(DjangoObjectType):
             "id",
             "title",
             "slug",
+            "image_url",
             "sections",
             "show_in_footer",
             "is_published",
@@ -1457,8 +1458,9 @@ def _normalize_sections(raw_sections):
             continue
         heading = str(sec.get("heading", "")).strip()[:200]
         body = str(sec.get("body", "")).strip()
-        if heading or body:
-            cleaned.append({"heading": heading, "body": body})
+        image_url = str(sec.get("imageUrl") or sec.get("image_url") or "").strip()[:500]
+        if heading or body or image_url:
+            cleaned.append({"heading": heading, "body": body, "imageUrl": image_url})
     return cleaned
 
 
@@ -1466,6 +1468,7 @@ class CreateStaticPage(graphene.Mutation):
     class Arguments:
         title = graphene.String(required=True)
         slug = graphene.String(required=False)
+        image_url = graphene.String(required=False)
         sections = graphene.JSONString(required=False)
         show_in_footer = graphene.Boolean(required=False)
         is_published = graphene.Boolean(required=False)
@@ -1477,6 +1480,7 @@ class CreateStaticPage(graphene.Mutation):
         info,
         title,
         slug="",
+        image_url="",
         sections=None,
         show_in_footer=True,
         is_published=True,
@@ -1494,6 +1498,7 @@ class CreateStaticPage(graphene.Mutation):
         page = StaticPage.objects.create(
             title=clean_title[:160],
             slug=clean_slug[:160],
+            image_url=(image_url or "").strip()[:500],
             sections=_normalize_sections(sections),
             show_in_footer=show_in_footer,
             is_published=is_published,
@@ -1506,6 +1511,7 @@ class UpdateStaticPage(graphene.Mutation):
         id = graphene.ID(required=True)
         title = graphene.String(required=False)
         slug = graphene.String(required=False)
+        image_url = graphene.String(required=False)
         sections = graphene.JSONString(required=False)
         show_in_footer = graphene.Boolean(required=False)
         is_published = graphene.Boolean(required=False)
@@ -1518,6 +1524,7 @@ class UpdateStaticPage(graphene.Mutation):
         id,
         title=None,
         slug=None,
+        image_url=None,
         sections=None,
         show_in_footer=None,
         is_published=None,
@@ -1537,6 +1544,8 @@ class UpdateStaticPage(graphene.Mutation):
             if StaticPage.objects.filter(slug=clean_slug).exclude(pk=id).exists():
                 raise Exception(f"Page with slug '{clean_slug}' already exists")
             page.slug = clean_slug[:160]
+        if image_url is not None:
+            page.image_url = image_url.strip()[:500]
         if sections is not None:
             page.sections = _normalize_sections(sections)
         if show_in_footer is not None:

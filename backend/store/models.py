@@ -230,6 +230,7 @@ class CustomerProfile(models.Model):
 class StaticPage(models.Model):
     title = models.CharField(max_length=160)
     slug = models.SlugField(max_length=160, unique=True)
+    image_url = models.URLField(blank=True, default="")
     sections = models.JSONField(default=list, blank=True)
     show_in_footer = models.BooleanField(default=True)
     is_published = models.BooleanField(default=True)

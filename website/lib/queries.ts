@@ -305,6 +305,7 @@ export const GET_STATIC_PAGE = `
       id
       title
       slug
+      imageUrl
       sections
       updatedAt
     }

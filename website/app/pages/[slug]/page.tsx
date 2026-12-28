@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GET_STATIC_PAGE } from "@/lib/queries";
+import { optimizeImage } from "@/lib/image";
 
 const GRAPHQL_URL =
   process.env.NEXT_PUBLIC_GRAPHQL_URL || "http://localhost:8000/graphql/";
@@ -9,12 +10,14 @@ const GRAPHQL_URL =
 type PageSection = {
   heading: string;
   body: string;
+  imageUrl?: string;
 };
 
 type StaticPageData = {
   id: string;
   title: string;
   slug: string;
+  imageUrl?: string;
   sections: PageSection[] | string;
   updatedAt: string;
 };
@@ -64,6 +67,9 @@ export async function generateMetadata({
   return {
     title: page.title,
     description: firstBody.slice(0, 155),
+    openGraph: page.imageUrl
+      ? { images: [{ url: page.imageUrl, alt: page.title }] }
+      : undefined,
   };
 }
 
@@ -98,6 +104,16 @@ export default async function DynamicStaticPage({
         </p>
       )}
 
+      {page.imageUrl && (
+        <div className="mt-6 overflow-hidden rounded-2xl border border-stone-200 bg-stone-100">
+          <img
+            src={optimizeImage(page.imageUrl, 1200)}
+            alt={page.title}
+            className="max-h-96 w-full object-cover"
+          />
+        </div>
+      )}
+
       <div className="mt-8 space-y-6 text-sm leading-relaxed text-stone-700">
         {sections.map((sec, idx) => (
           <section key={idx}>
@@ -108,6 +124,17 @@ export default async function DynamicStaticPage({
             )}
             {sec.body && (
               <p className="mt-2 whitespace-pre-line">{sec.body}</p>
+            )}
+            {sec.imageUrl && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
+                <img
+                  src={optimizeImage(sec.imageUrl, 900)}
+                  alt={sec.heading || page.title}
+                  loading="lazy"
+                  decoding="async"
+                  className="max-h-80 w-full object-cover"
+                />
+              </div>
             )}
           </section>
         ))}
