@@ -98,6 +98,7 @@ erDiagram
 * **`Wishlist`** (`user` FK, `product` FK, `created_at`): `Meta.unique_together = ("user", "product")` prevents duplicate saves.
 
 ### 3. Storefront Configuration & Admin RBAC
+* **`StaticPage`** (`title`, `slug` unique, `sections` JSONField, `show_in_footer` bool, `is_published` bool, `created_at`, `updated_at`): Dashboard-managed CMS pages (`/pages/<slug>`) built from `{heading, body}` sections.
 * **`ShopMeta`** (`key` unique, `value` JSONField, `is_private` bool, `updated_at`): Key-value JSON store (e.g., `banner_slider` with `desktop*`, `mobile*`, and `link*` keys).
 * **`DashboardMenu`** (`key` unique, `label`, `route`, `icon`, `parent` self-FK, `order`, `allowed_users` M2M → `User`): Controls sidebar navigation and per-staff permissions.
 
@@ -219,7 +220,8 @@ erDiagram
 | `/wishlist` | `website/app/wishlist/page.tsx` | Saved items with shimmer loading, `<Loader />` remove button, and Move to Cart |
 | `/orders` | `website/app/orders/page.tsx` | Authenticated customer order history with 4-step tracking timeline, courier/tracking ID, thumbnails, and cancellation |
 | `/login` | `website/app/login/page.tsx` | Customer Sign In / Sign Up (also available inline via `AuthModal` popup) |
-| `/privacy`, `/terms`, `/copyright` | `website/app/*/page.tsx` | Privacy Policy, Terms of Service, Copyright & DMCA Policy |
+| `/pages/[slug]` | `website/app/pages/[slug]/page.tsx` | Dynamic SSR static/CMS pages managed from the dashboard (`StaticPage`) |
+| `/privacy`, `/terms`, `/copyright` | `website/app/*/page.tsx` | Built-in Privacy Policy, Terms of Service, Copyright & DMCA Policy |
 
 ### 2. Admin Dashboard (`dashboard/` — `http://localhost:3001`)
 | Route | File | What it does |
@@ -231,5 +233,56 @@ erDiagram
 | `/collections` | `dashboard/app/collections/page.tsx` | Create, edit, toggle active, and pick products for collections |
 | `/orders` | `dashboard/app/orders/page.tsx` | View orders with thumbnails, customer phone & shipping address, update status (`Pending`/`Confirmed`/`Shipped`/`Delivered`), save **Courier & Tracking ID**, cancel |
 | `/media` | `dashboard/app/media/page.tsx` | Upload images to Cloudinary, copy URLs, and **Delete** images from Cloudinary |
+| `/pages` | `dashboard/app/pages/page.tsx` | Create, edit, publish/unpublish static pages with the **Section Builder** and toggle footer links |
 | `/shop-meta` | `dashboard/app/shop-meta/page.tsx` | Key-Value / Raw JSON editor for `ShopMeta` (`banner_slider`, etc.) |
 | `/access` | `dashboard/app/access/page.tsx` | Staff menu permission management (`DashboardMenu`) |
+
+---
+
+## Store Owner Guide (No Coding Required)
+
+Anyone managing the store can control products, sales, banners, promo codes, orders, and policy pages directly from the **Admin Dashboard** (`http://localhost:3001` or your deployed dashboard URL) without touching code:
+
+### 1. Log In to the Dashboard
+1. Open the Dashboard URL and sign in with your admin username and password.
+2. You will see live **Store Stats**, **Recent Orders**, **Low-Stock Alerts**, and **Active Customer Carts**.
+
+### 2. Add Categories & Products (and Run Sales)
+1. Go to **Categories** (`/categories`) and add categories like `Hoodies`, `Shirts`, `Trousers`, `Dresses`.
+2. Go to **Products** (`/products`):
+   * Enter the **Product name**, **Price ($)** (selling price), and optionally **Compare at ($)** (original higher price).
+     * *Example:* Set **Price** to `39.00` and **Compare at** to `55.00` → the website automatically shows **`29% OFF`** and crosses out `$55.00`.
+   * Click **Upload Image** for the main product photo and **+ Gallery Photos** to add multiple angle photos for the product page.
+   * Choose **Size**, **Category**, and write a **Product Description**, then click **Add Product**.
+   * To change anything later, click **Edit** on any product row, update the fields, and click **Update Product**.
+   * To add extra size/color options (like `Black / L`), use the **Add Product Variant** section below.
+
+### 3. Create Collections (e.g., Best Sellers)
+1. Go to **Collections** (`/collections`).
+2. Enter a **Name** (e.g., `Best Sellers`), **Slug** (`best-sellers`), upload/paste a cover image, check **Active**, and tick the products you want inside it.
+3. Click **Create Collection** (or **Edit** anytime). The homepage **Best Sellers** row and `/collections/best-sellers` update automatically.
+
+### 4. Create Promo Codes (Coupons)
+1. Go to **Coupons** (`/coupons`).
+2. Enter a code like `SAVE15`, set **Discount %** (e.g., `15`), optional **Min Order ($)**, **Max Uses**, and **Expiry Date**, then click **Create Coupon**.
+3. Customers can enter `SAVE15` at **Checkout** (`/checkout`) to get the discount. You can click **Disable** or **Delete** anytime.
+
+### 5. Add Static Pages (Privacy Policy, Return Policy, About Us)
+1. Go to **Static Pages** (`/pages`).
+2. Enter the **Page Title** (e.g., `Return & Refund Policy`) and optional URL slug (e.g., `returns`).
+3. Leave **Show link in Footer** and **Published** checked so the link automatically appears in the website footer.
+4. Under **Page Sections**, fill in a **Heading** (e.g., `1. 7-Day Easy Returns`) and **Paragraph Content**, then click **+ Add Section** for each new section.
+5. Click **Create Page** — it immediately goes live at `/pages/returns` and appears in the footer.
+
+### 6. Update Homepage Slider Banners
+1. Go to **Media** (`/media`) to upload desktop and mobile banner images and copy their URLs (or delete old unused images).
+2. Go to **Shop Meta** (`/shop-meta`), select `banner_slider`, and paste the image URLs (`desktop1`, `mobile1`, `link1`, etc.) to update the homepage slider and where each banner links.
+
+### 7. Fulfill Orders & Restock Low-Stock Items
+1. On the **Dashboard Home** (`/`), check **Low-Stock Alerts** and click **+5 Stock** to restock any item running low.
+2. Go to **Orders** (`/orders`) to view customer phone numbers, addresses, and ordered items.
+3. Enter the **Courier** (e.g., `BlueDart`) and **Tracking ID**, click **Save Tracking**, and change the status dropdown from `Pending` → `Confirmed` → `Shipped` → `Delivered`. Customers see the live progress bar on `/orders`.
+
+### 8. Manage Staff Access
+* Go to **Access** (`/access`) to choose which sidebar pages (`Products`, `Orders`, `Coupons`, `Pages`, etc.) each staff member is allowed to see and manage.
+* *(One-time setup in Django Admin → **Dashboard menus**: ensure menu items exist for `/coupons` and `/pages` if you want them in the sidebar for staff.)*
