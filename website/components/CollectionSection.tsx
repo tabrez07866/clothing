@@ -24,7 +24,7 @@ export function CollectionSection({ slug }: { slug: string }) {
       { slug }
     )
       .then((data) => setCollection(data.collection))
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, [slug]);
 
@@ -56,7 +56,8 @@ export function CollectionSection({ slug }: { slug: string }) {
 
   return (
     <section className="my-10">
-      <div className="mb-4 flex items-end justify-between">
+
+      <div className="mb-4 flex items-end justify-between ">
         <div>
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold text-stone-900">
             {collection.name}
