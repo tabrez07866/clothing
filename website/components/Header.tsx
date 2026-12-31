@@ -16,7 +16,7 @@ type SearchSuggestion = {
 }
 
 function HeaderContent() {
-  const pathname = usePathname();
+  const pathname = usePathname();  
   const router = useRouter();
   const { totalItems, openCart } = useCart();
   const [username, setUsername] = useState<string | null>(null);
