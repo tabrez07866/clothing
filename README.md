@@ -98,7 +98,7 @@ erDiagram
 * **`Wishlist`** (`user` FK, `product` FK, `created_at`): `Meta.unique_together = ("user", "product")` prevents duplicate saves.
 
 ### 3. Storefront Configuration & Admin RBAC
-* **`StaticPage`** (`title`, `slug` unique, `sections` JSONField, `show_in_footer` bool, `is_published` bool, `created_at`, `updated_at`): Dashboard-managed CMS pages (`/pages/<slug>`) built from `{heading, body}` sections.
+* **`StaticPage`** (`title`, `slug` unique, `image_url`, `sections` JSONField, `show_in_footer` bool, `is_published` bool, `created_at`, `updated_at`): Dashboard-managed CMS pages (`/pages/<slug>`) with optional hero cover image and `{heading, body, imageUrl}` sections.
 * **`ShopMeta`** (`key` unique, `value` JSONField, `is_private` bool, `updated_at`): Key-value JSON store (e.g., `banner_slider` with `desktop*`, `mobile*`, and `link*` keys).
 * **`DashboardMenu`** (`key` unique, `label`, `route`, `icon`, `parent` self-FK, `order`, `allowed_users` M2M → `User`): Controls sidebar navigation and per-staff permissions.
 
@@ -220,8 +220,9 @@ erDiagram
 | `/wishlist` | `website/app/wishlist/page.tsx` | Saved items with shimmer loading, `<Loader />` remove button, and Move to Cart |
 | `/orders` | `website/app/orders/page.tsx` | Authenticated customer order history with 4-step tracking timeline, courier/tracking ID, thumbnails, and cancellation |
 | `/login` | `website/app/login/page.tsx` | Customer Sign In / Sign Up (also available inline via `AuthModal` popup) |
-| `/pages/[slug]` | `website/app/pages/[slug]/page.tsx` | Dynamic SSR static/CMS pages managed from the dashboard (`StaticPage`) |
+| `/pages/[slug]` | `website/app/pages/[slug]/page.tsx` | Dynamic SSR static/CMS pages managed from the dashboard (`StaticPage` with hero & section images) |
 | `/privacy`, `/terms`, `/copyright` | `website/app/*/page.tsx` | Built-in Privacy Policy, Terms of Service, Copyright & DMCA Policy |
+| `404` / Error | `website/app/not-found.tsx`, `error.tsx` | Branded HAUTECLOTH 404 & error boundary pages with recovery CTAs |
 
 ### 2. Admin Dashboard (`dashboard/` — `http://localhost:3001`)
 | Route | File | What it does |
@@ -233,7 +234,7 @@ erDiagram
 | `/collections` | `dashboard/app/collections/page.tsx` | Create, edit, toggle active, and pick products for collections |
 | `/orders` | `dashboard/app/orders/page.tsx` | View orders with thumbnails, customer phone & shipping address, update status (`Pending`/`Confirmed`/`Shipped`/`Delivered`), save **Courier & Tracking ID**, cancel |
 | `/media` | `dashboard/app/media/page.tsx` | Upload images to Cloudinary, copy URLs, and **Delete** images from Cloudinary |
-| `/pages` | `dashboard/app/pages/page.tsx` | Create, edit, publish/unpublish static pages with the **Section Builder** and toggle footer links |
+| `/pages` | `dashboard/app/pages/page.tsx` | Create, edit, publish/unpublish static pages with cover + section image uploads, **Section Builder**, and footer toggle |
 | `/shop-meta` | `dashboard/app/shop-meta/page.tsx` | Key-Value / Raw JSON editor for `ShopMeta` (`banner_slider`, etc.) |
 | `/access` | `dashboard/app/access/page.tsx` | Staff menu permission management (`DashboardMenu`) |
 
